@@ -1,13 +1,13 @@
 """Local analysis over an immutable snapshot. All instant arithmetic uses UTC."""
 
 import json
-from bisect import bisect_left
+from bisect import bisect_left, bisect_right
 from collections import defaultdict
 from datetime import datetime, timedelta
 from functools import cached_property
 from math import ceil
 from statistics import fmean, pstdev
-from typing import Annotated, NamedTuple
+from typing import Annotated, Literal, NamedTuple
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -21,6 +21,7 @@ STEP = 5 * MIN
 ERROR = "Argumentos de consulta inválidos."
 Hour = Annotated[int, Field(ge=0, lt=24)]
 Tag = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,32}$")]
+Scope = Literal["during", "day", "after", "outside"]
 
 
 class Options(BaseModel):
@@ -38,6 +39,11 @@ class Filter(Options):
     from_hour: Hour = 0
     to_hour: int = Field(default=24, ge=1, le=24)
     tag: Tag | None = None
+    tag_scope: Scope = Field(
+        default="during",
+        description="during = recorded interval (local day for points), day = whole affected dates, after = after the end, outside = complement of during",
+    )
+    after_hours: int = Field(default=6, ge=1, le=48)
 
 
 class Compare(Filter):
@@ -47,6 +53,7 @@ class Compare(Filter):
         default=None, min_length=1, max_length=7
     )
     ref_tag: Tag | None = None
+    ref_tag_scope: Scope | None = None
 
 
 class Change(Options):
@@ -160,10 +167,11 @@ class Window:
         self.rows = defaultdict(Series)
         if db:
             for kind, t, payload in db.execute(
-                """SELECT kind,at,payload FROM events WHERE at>=? AND at<?
+                """SELECT kind,at,payload FROM events WHERE at<? AND
+                (at>=? OR (kind='diary' AND (until_at>? OR json_extract(payload,'$.open_ended')=1)))
                 AND kind IN ('glucose','bolus','basal','settings','bolus_settings','diary','site_change','capillary')
                 ORDER BY at,id""",
-                (utc(a), utc(b)),
+                (utc(b), utc(a), utc(a)),
             ):
                 data = json.loads(payload)
                 if (
@@ -194,11 +202,69 @@ class Window:
 
     @cached_property
     def tagged(self):
-        return {
-            self.local(r.at).date()
-            for r in self.rows["diary"]
-            if r.data["tag"] == self.o.tag
-        }
+        """Union across entries, including follow-up that starts before this query."""
+        spans = []
+        if self.db:
+            for at, payload in self.db.execute(
+                "SELECT at,payload FROM events WHERE kind='diary' ORDER BY at"
+            ):
+                data = json.loads(payload)
+                if data["tag"] != self.o.tag:
+                    continue
+                start = datetime.fromisoformat(at)
+                end = (
+                    datetime.fromisoformat(data["end_at"])
+                    if data.get("end_at")
+                    else None
+                )
+                if getattr(self.o, "min_duration_minutes", 0) and (
+                    not end or end - start < self.o.min_duration_minutes * MIN
+                ):
+                    continue
+                point = not end and not data.get("open_ended")
+                scope = getattr(self.o, "tag_scope", "day")
+                if scope == "after":
+                    if data.get("open_ended"):
+                        continue
+                    start = end or start
+                    end = start + self.o.after_hours * HOUR
+                elif point or scope == "day":
+                    last = start if point else (end or self.b) - MIN.resolution
+                    start = (
+                        self.local(start)
+                        .replace(hour=0, minute=0, second=0, microsecond=0, fold=0)
+                        .astimezone(self.a.tzinfo)
+                    )
+                    end = (
+                        self.local(last).replace(
+                            hour=0, minute=0, second=0, microsecond=0, fold=0
+                        )
+                        + DAY
+                    ).astimezone(self.a.tzinfo)
+                spans.append((start, end or self.b))
+        merged = []
+        for start, end in sorted(spans):
+            if start >= end:
+                continue
+            if merged and start <= merged[-1][1]:
+                merged[-1] = (merged[-1][0], max(end, merged[-1][1]))
+            else:
+                merged.append((start, end))
+        return merged
+
+    def covers_tag(self, t, end=None):
+        if not getattr(self.o, "tag", None):
+            return True
+        i = bisect_right(self.tagged, t, key=lambda pair: pair[0])
+        if getattr(self.o, "tag_scope", None) == "outside":
+            return (not i or t >= self.tagged[i - 1][1]) and (
+                not end or i == len(self.tagged) or end <= self.tagged[i][0]
+            )
+        return bool(
+            i
+            and t < self.tagged[i - 1][1]
+            and (not end or end <= self.tagged[i - 1][1])
+        )
 
     def includes(self, t):
         if not isinstance(self.o, Filter):
@@ -213,7 +279,7 @@ class Window:
         return (
             in_hours
             and (not o.weekdays or local.isoweekday() in o.weekdays)
-            and (not o.tag or local.date() in self.tagged)
+            and self.covers_tag(t)
         )
 
     @cached_property
@@ -251,6 +317,8 @@ class Window:
             changes["weekdays"] = o.ref_weekdays
         if o.ref_tag:
             changes["tag"] = o.ref_tag
+        if o.ref_tag_scope:
+            changes["tag_scope"] = o.ref_tag_scope
         return Window(self.db, a, b, o.model_copy(update=changes))
 
 

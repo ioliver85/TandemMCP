@@ -94,7 +94,12 @@ def meals(w, all_boluses=False):
     if o.grams_max is not None and o.grams_max < o.grams_min:
         raise Invalid(ERROR)
     selected = instant(o.bolus_at) if o.bolus_at else None
-    anchors = {r.at for r in w.rows["diary"] if r.data["tag"] == o.meal_tag}
+    anchors = {
+        r.at
+        for r in w.rows["diary"]
+        if r.data["tag"] == o.meal_tag
+        and r.data.get("mode", "point") in ("point", "meal")
+    }
     rows = []
     for r in w.bolus:
         grams = r.data["carb_grams"]
@@ -136,20 +141,29 @@ def compare_meals(w):
 
 def control(w):
     boluses = [r for r in w.bolus if w.includes(r.at)]
-    autos = [r for r in boluses if automatic(r)]
-    basal = [(t, x) for t, x in basal_rows(w, w.a, w.b) if w.includes(t)]
+    basal = [
+        (t, x)
+        for t, x in basal_rows(w, w.a, w.b)
+        if w.includes(t)
+        and w.includes(instant(x["end_at"]) - MIN.resolution)
+        and w.covers_tag(t, instant(x["end_at"]))
+    ]
 
     def summary(bol, base):
+        autos = [r for r in bol if automatic(r)]
         return {
-            "automatic_count": len(bol),
-            "automatic_units": delivered(bol),
+            "bolus_count": len(bol),
+            "bolus_units": delivered(bol),
+            "unknown_deliveries": sum(r.data["delivered_units"] is None for r in bol),
+            "automatic_count": len(autos),
+            "automatic_units": delivered(autos),
             "basal_intervals": len(base),
             "basal_units": rounded(sum(x["units"] for x in base)) if base else None,
         }
 
     def grouped(fn):
         groups = defaultdict(lambda: ([], []))
-        for r in autos:
+        for r in boluses:
             groups[fn(w.local(r.at))][0].append(r)
         for t, x in basal:
             groups[fn(w.local(t))][1].append(x)
@@ -168,16 +182,14 @@ def control(w):
             group.append(r)
             if len(group) == 2:
                 sequences.append(group)
-    total = delivered(boluses)
-    unknown = sum(r.data["delivered_units"] is None for r in boluses)
+    totals = summary(boluses, [x for _, x in basal])
     daily = grouped(lambda t: t.date().isoformat())
     return {
-        **summary(autos, [x for _, x in basal]),
-        "bolus_count": len(boluses),
-        "unknown_deliveries": unknown,
-        "bolus_units": total,
-        "automatic_share_pct": pct(delivered(autos) or 0, total)
-        if not unknown
+        **totals,
+        "automatic_share_pct": pct(
+            totals["automatic_units"] or 0, totals["bolus_units"]
+        )
+        if not totals["unknown_deliveries"]
         else None,
         "hourly": grouped(lambda t: t.hour),
         "days_with_records": len(daily),
@@ -192,7 +204,10 @@ def control(w):
             }
             for g in sequences[: w.o.limit]
         ],
-        "responses": [response(w, r) for r in autos[: w.o.limit]],
+        "responses": [
+            response(w, r)
+            for r in itertools.islice(filter(automatic, boluses), w.o.limit)
+        ],
     }
 
 

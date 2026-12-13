@@ -13,6 +13,7 @@ from .core import (
     STEP,
     Hour,
     Options,
+    Tag,
     instant,
     mean,
     rounded,
@@ -33,6 +34,12 @@ class EpisodeOptions(Options):
 class Night(Options):
     night_start: Hour = 22
     night_end: Hour = 7
+    tag: Tag | None = Field(
+        default=None,
+        description="Select nights by diary tag on the local starting date",
+    )
+    exclude_tag: bool = False
+    min_duration_minutes: int = Field(default=0, ge=0)
 
 
 def classify(row, o):
@@ -194,6 +201,19 @@ def overnight(w):
             groups[d].append(r)
     nights = []
     for d, ts in slots.items():
+        if w.o.tag:
+            anchor = w.local(ts[0]).replace(
+                year=d.year,
+                month=d.month,
+                day=d.day,
+                hour=a,
+                minute=0,
+                second=0,
+                microsecond=0,
+                fold=0,
+            )
+            if w.covers_tag(anchor) == w.o.exclude_tag:
+                continue
         rows = groups[d]
         events = list(excursions(rows, w.o))
         lo = sum(e["kind"] == "low" for e in events)
@@ -250,8 +270,8 @@ TOOLS = {
     "analyze_overnight": (
         Night,
         overnight,
-        "Noches por fecha inicial local",
-        "Nights by local starting date",
+        "Noches por fecha inicial local. Filtra por tag, duración mínima o excluye días etiquetados con exclude_tag.",
+        "Nights by local starting date. Filter by tag, minimum duration or exclude tagged dates with exclude_tag.",
     ),
     "get_episode_context": (
         Options,

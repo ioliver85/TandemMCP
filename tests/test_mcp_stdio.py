@@ -304,3 +304,35 @@ async def test_review_and_ui(client, tmp_path):
             "get_glucose_metrics", WINDOW | {"options": opts}
         )
         assert result.is_error and "PRIVATE" not in str(result.content)
+
+
+async def test_live_diary(client, tmp_path):
+    from tandem_mcp.diary import Journal, make
+
+    path = tmp_path / "private.db"
+    import_csv(
+        [
+            b"Timestamp,CGM Glucose Value (mg/dL)\n2026-12-11T19:00Z,101\n2026-12-11T19:05Z,105\n"
+        ],
+        path,
+    )
+    diary = Journal(path)
+    event = make("sport", "interval", "2026-12-11T18:45Z", "2026-12-11T19:05Z")
+    assert (await call(client, "get_diary", **WINDOW))["count"] == 0
+    diary.save(event)
+    assert (await call(client, "get_diary", **WINDOW))["entries"][0][
+        "mode"
+    ] == "interval"
+    for scope in ("during", "after"):
+        response = await call(
+            client,
+            "get_glucose_metrics",
+            **WINDOW,
+            options={"tag": "sport", "tag_scope": scope},
+        )
+        assert response["metrics"]["numeric"] == 1
+    diary.save(make("sport", "day", "2026-12-11", opened=True), diary.entries()[0])
+    timeline = await call(client, "get_therapy_timeline", **WINDOW, types=["diary"])
+    assert timeline["events"][0]["data"]["open_ended"]
+    diary.delete(diary.entries()[0])
+    assert (await call(client, "get_diary", **WINDOW))["count"] == 0

@@ -208,6 +208,16 @@ def page(db, start, end, limit, cursor, types=None):
     secret, revision = db.execute(
         "SELECT secret,(SELECT max(id) FROM events) FROM meta"
     ).fetchone()
+    if "diary" in types:
+        # A local edit can change the order or membership without changing max(id).
+        revision = (
+            revision,
+            digest(
+                db.execute(
+                    "SELECT id,at,payload FROM events WHERE kind='diary' ORDER BY id"
+                ).fetchall()
+            ),
+        )
 
     def token(offset):
         query = json.dumps(
@@ -225,7 +235,8 @@ def page(db, start, end, limit, cursor, types=None):
     markers = ",".join("?" for _ in types)
     rows = db.execute(
         f"""SELECT kind,at,payload FROM events
-        WHERE kind IN ({markers}) AND at<? AND (at>=? OR until_at>?)
+        WHERE kind IN ({markers}) AND at<? AND (at>=? OR until_at>?
+          OR (kind='diary' AND json_extract(payload,'$.open_ended')=1))
         ORDER BY at,id LIMIT ? OFFSET ?""",
         (*types, end, start, start, limit + 1, offset),
     ).fetchall()

@@ -20,13 +20,14 @@ from .core import (
     ticks,
 )
 from .dates import ImportClock, Invalid, timestamp, utc
+from .diary import make
 from .episodes import basal_rows
 from .source_csv import Event, number
 from .therapy import automatic, delivered
 
 SETTINGS = {"basal_rate", "carb_ratio", "target_mg_dl", "correction_factor"}
 FIELDS = {
-    "diary": {"tag"},
+    "diary": {"tag", "mode", "end_at", "open_ended"},
     "site_change": set(),
     "capillary": {"value"},
     "settings": {"profile", "segment"} | SETTINGS,
@@ -35,19 +36,26 @@ FIELDS = {
 
 def parse(row, clock):
     kind = row["kind"]
-    at = timestamp(row["at"], clock)
     if kind not in FIELDS or any(
         v and k not in FIELDS[kind] | {"series", "at", "kind"} for k, v in row.items()
     ):
         raise Invalid(ERROR)
+    if kind == "diary":
+        state = row.get("open_ended", "").lower()
+        mode = row.get("mode") or "point"
+        if state not in ("", "true", "false") or mode == "meal":
+            raise Invalid(ERROR)
+        return make(
+            row.get("tag", ""),
+            mode,
+            row["at"],
+            row.get("end_at", ""),
+            zone=clock,
+            opened=state == "true",
+        )
+    at = timestamp(row["at"], clock)
     data = {"origin": "local_context"}
     key = (at,)
-    if kind == "diary":
-        tag = row.get("tag", "")
-        if not re.fullmatch("[a-z0-9_-]{1,32}", tag):
-            raise Invalid(ERROR)
-        data["tag"] = tag
-        key += (tag,)
     if kind == "capillary":
         value = number(row.get("value"))
         if not value:
@@ -184,8 +192,8 @@ TOOLS = {
     "get_diary": (
         Diary,
         diary,
-        "Anotaciones locales por etiqueta",
-        "Local diary entries by tag",
+        "Anotaciones solapadas por etiqueta. end_at exclusivo, open_ended indica que sigue en curso.",
+        "Overlapping diary entries by tag. Exclusive end_at, open_ended indicates an ongoing event.",
     ),
     "compare_capillary": (
         Capillary,
