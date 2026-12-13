@@ -45,7 +45,7 @@ All optional settings belong under `options`. The client schema lists the suppor
 
 ## Diary
 
-On Windows open [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) after importing your history. This Spanish form uses the default local database and Madrid time. It automatically identifies the history. The MCP client retains read-only access.
+On Windows open [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) after importing your history. This Spanish form uses the default local database and Madrid time. It automatically identifies the history.
 
 - **Día completo** includes both dates. Use the same date twice for one day. Select **Sigue en curso** if the end is unknown. Later choose **Historial** and **Finalizar periodo…** to set the last day.
 - **Franja horaria** includes the start and excludes the end. Select or type times and adjust the end date for overnight activities.
@@ -57,6 +57,15 @@ Review and confirm before saving. Search, edit or remove annotations under **His
 - In `compare_periods` use `{"tag":"ill","ref_tag_scope":"outside"}` and set `ref_start` and `ref_end` to the query bounds to compare against the remainder of the same window. In `analyze_control_iq` use `tag` and inspect `daily` for recorded boluses and basal deliveries.
 - In `analyze_overnight` use `{"tag":"sports","min_duration_minutes":61}` for nights starting on dates with a completed session of at least 61 minutes. Add `"exclude_tag":true` for the other group.
 - `get_diary` and timeline type `diary` include overlapping entries that began before the query. Outputs use an exclusive UTC `end_at` or `open_ended` for ongoing entries.
+
+### Diary in chat
+
+Connect a trusted client with `serve --allow-diary-writes` and your existing database arguments. Remove this flag and restart the connection to restore read-only mode. See [Security and privacy](../SECURITY.md).
+
+- Use `add_diary_event` with `tag`, `mode` and `start`. Use `point` for one instant, `meal` for the exact timestamp of a unique carbohydrate bolus, `interval` for timed activities or `day` for inclusive calendar dates. Supply `end` or `open_ended=true` for a period. A day without either lasts one day. Repeating an identical entry returns `duplicate`.
+- Use YYYY-MM-DD or ISO timestamps with offsets. Local times default to Madrid. Ambiguous times require an offset. Output ends are exclusive UTC timestamps.
+- Fetch the current `event_id` with `get_diary` in any thread. Send changed fields to `update_diary_event`. Include a start when changing mode. Use `close_diary_event` with the last included date or end timestamp. Read the entry again if another client changed it.
+- Call `delete_diary_event` first with only the identifier. The client must show the preview and obtain explicit human confirmation. Then repeat in the same session with the same identifier and the single-use `confirmation_token` within five minutes.
 
 ## Operator-controlled imports
 

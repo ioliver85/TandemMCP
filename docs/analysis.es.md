@@ -64,13 +64,28 @@ El objeto `options` es opcional. `limit` (1–100, 20 por defecto) acota el deta
 
 ## Diario de acontecimientos
 
-En Windows abre [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) después de instalar e importar el historial. El formulario utiliza la base local predeterminada y la hora de Madrid. La serie se obtiene del historial. El MCP conserva el acceso de solo lectura.
+En Windows abre [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) después de instalar e importar el historial. El formulario utiliza la base local predeterminada y la hora de Madrid. La serie se obtiene del historial.
 
 - **Día completo**. Para «hoy está enfermo», elige `enfermo` y deja la misma fecha al inicio y al final. Del 13 al 16 se incluyen los cuatro días. Si aún no sabes cuándo acabará, marca **Sigue en curso**. En **Historial** selecciona la anotación y pulsa **Finalizar periodo…** para indicar el último día.
 - **Franja horaria**. Para `futbol` elige 17:30 y 19:00 o escribe las horas exactas. La franja incluye el inicio y excluye el final. Si termina de madrugada, cambia la fecha de fin.
 - **Momento puntual** registra una hora concreta. **Comida con bolo** permite elegir un bolo importado con hidratos y etiquetarlo, por ejemplo, como `macarrones`. Si cambias la fecha, pulsa **Cargar bolos**. Usa `meal_tag` para consultar esa comida.
 
 Revisa y confirma la anotación. En **Historial** puedes buscar, editar o eliminar entradas. Las anotaciones pueden coincidir. Cada lectura cuenta una vez en la unión de franjas de una etiqueta. La ausencia de una etiqueta solo indica que no consta en el diario.
+
+### Diario desde el chat
+
+Conecta un cliente de confianza con `serve --allow-diary-writes` y la base de siempre. Mantén el resto de argumentos. Quita esa opción y reinicia la conexión para desactivar las cuatro operaciones. El cliente es responsable de solicitar la confirmación humana. Consulta [Seguridad y privacidad](../SECURITY.md#seguridad-y-privacidad).
+
+| Petición de ejemplo | Operación |
+|---|---|
+| «Apunta que tiene fiebre desde ayer y sigue en curso» | `add_diary_event` con `tag=fiebre`, `mode=day`, fecha inicial y `open_ended=true`. |
+| «Registra fútbol de 17:30 a 19:00» | `add_diary_event` con `mode=interval` y ambas fechas y horas. |
+| «Anota macarrones con el bolo de la comida» | Consulta la cronología y usa `mode=meal` con la marca exacta de un único bolo con hidratos. Si hay dudas, aclara qué bolo corresponde. |
+| «Corrige el inicio del partido a las 17:15» | `update_diary_event` con el nuevo inicio. Para cambiar el modo indica también el inicio. |
+| «Ayer fue el último día con fiebre» | `close_diary_event` con la última fecha incluida. |
+| «Borra la anotación duplicada» | `delete_diary_event` devuelve primero una vista previa. Tras confirmación expresa repite con el mismo `event_id` y el `confirmation_token` recibido en esa sesión. Caduca en cinco minutos. |
+
+Usa `get_diary` para recuperar el `event_id` vigente, también en otro hilo. Si la entrada cambió, vuelve a leerla. Las altas idénticas devuelven `duplicate`. Para `day` sin fin ni `open_ended` se guarda un día. Escribe fechas AAAA-MM-DD e instantes ISO con desfase o en hora de Madrid. Las horas ambiguas requieren desfase. En las respuestas el final en UTC es exclusivo.
 
 ### Consultas por etiqueta
 

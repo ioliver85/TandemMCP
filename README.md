@@ -8,20 +8,22 @@
 
 **English** · [Español](README.es.md) · [Import guide](docs/import.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
-Query glucose and insulin history from Tandem Source exports through a local, read-only [Model Context Protocol](https://github.com/modelcontextprotocol/python-sdk) server.
+Query glucose and insulin history from Tandem Source exports through a local [Model Context Protocol](https://github.com/modelcontextprotocol/python-sdk) server. All tools are read-only by default.
 
 > What glucose readings, basal insulin and boluses were recorded yesterday between 20:00 and 23:00 in Madrid? Check every page and show one timeline in local time.
 
 Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLite. Your MCP client starts TandemMCP over **stdio** and can query that history through four history tools and 18 analytical tools. The server requires no portal credentials and opens no network port.
 
 > [!IMPORTANT]
-> This independent project is unaffiliated with Tandem Diabetes Care. It only shows imported history. It provides no live monitoring, pump control or dosing advice. Your AI client may forward results to its provider. Review its privacy settings before connecting personal data.
+> This independent project is unaffiliated with Tandem Diabetes Care. It uses imported history and the local diary. It provides no live monitoring, pump control or dosing advice. Your AI client may forward results to its provider. Review its privacy settings before connecting personal data.
 
 ![Synthetic timeline with a glucose curve, hourly basal totals and two delivered boluses](docs/assets/timeline.en.svg)
 
 [Rebuild this three-hour example](examples/render_demo.py) with `uv run --locked python examples/render_demo.py`. The chart uses an isolated synthetic history. The short installation test below uses a separate five-event timeline.
 
 ## Analysis and reports
+
+To [record events in chat](docs/analysis.md#diary-in-chat), generate a configuration with `tandem-mcp config --allow-diary-writes` or add `--allow-diary-writes` to the `serve` arguments of a trusted client. Reconnect the client. Sensor and pump records stay read-only. [AGENTS.md](AGENTS.md) gives Codex project threads instructions in Spanish.
 
 On Windows, open [Diario-TandemMCP.cmd](Diario-TandemMCP.cmd) after importing your history. The Spanish [diary form](docs/analysis.md#diary) supports multi-day illnesses, exercise sessions and meals linked to boluses.
 

@@ -8,20 +8,22 @@
 
 [English](README.md) · **Español** · [Guía de importación](docs/import.es.md) · [Cómo contribuir](CONTRIBUTING.md#cómo-contribuir) · [Licencia MIT](LICENSE)
 
-Consulta el historial de glucosa e insulina de tus exportaciones de Tandem Source mediante un servidor local de [Model Context Protocol](https://github.com/modelcontextprotocol/python-sdk) de solo lectura.
+Consulta el historial de glucosa e insulina de tus exportaciones de Tandem Source mediante un servidor local de [Model Context Protocol](https://github.com/modelcontextprotocol/python-sdk). Por defecto, todas las herramientas son de solo lectura.
 
 > ¿Qué glucosa, basales y bolos quedaron registrados ayer entre las 20:00 y las 23:00 en Madrid? Recorre todas las páginas y muéstrame una cronología conjunta en hora local.
 
 Descarga un CSV o ZIP de Tandem Source. El importador guarda los registros en SQLite. Tu cliente MCP inicia TandemMCP por **stdio** y puede consultar ese historial con cuatro herramientas de historial y 18 de análisis. El servidor funciona sin credenciales del portal y sin abrir puertos de red.
 
 > [!IMPORTANT]
-> Proyecto independiente y sin afiliación con Tandem Diabetes Care. Solo muestra el historial importado. Carece de monitorización en directo, control de la bomba y recomendaciones de dosis. Tu cliente de IA podría enviar los resultados a su proveedor. Revisa sus opciones de privacidad antes de conectar datos personales.
+> Proyecto independiente y sin afiliación con Tandem Diabetes Care. Trabaja con el historial importado y el diario local. Carece de monitorización en directo, control de la bomba y recomendaciones de dosis. Tu cliente de IA podría enviar los resultados a su proveedor. Revisa sus opciones de privacidad antes de conectar datos personales.
 
 ![Cronología sintética con glucosa, totales horarios de basal y dos bolos administrados](docs/assets/timeline.es.svg)
 
 Puedes [recrear esta gráfica de tres horas](examples/render_demo.py) con `uv run --locked python examples/render_demo.py`. La gráfica usa un historial sintético aislado. La prueba de instalación utiliza otra cronología breve de cinco eventos.
 
 ## Análisis e informes
+
+Para [anotar desde el chat](docs/analysis.es.md#diario-desde-el-chat), genera la configuración con `tandem-mcp config --allow-diary-writes` o añade `--allow-diary-writes` a los argumentos de `serve` de un cliente de confianza. Vuelve a conectarlo. Los registros de la bomba y del sensor siguen protegidos. [AGENTS.md](AGENTS.md) contiene las instrucciones para los hilos de Codex del proyecto.
 
 En Windows abre [Diario-TandemMCP.cmd](Diario-TandemMCP.cmd) tras importar el historial. Puedes anotar una enfermedad de varios días, una franja de deporte o una comida con su bolo. En [Diario de acontecimientos](docs/analysis.es.md#diario-de-acontecimientos) tienes ejemplos de consultas y cómo cerrar un periodo abierto.
 
