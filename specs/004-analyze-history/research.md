@@ -1,0 +1,5 @@
+# Decisiones verificables
+- [Consenso CGM](https://pmc.ncbi.nlm.nih.gov/articles/PMC6973648/) y [GMI clásico](https://pubmed.ncbi.nlm.nih.gov/30224348/). Estimar porcentajes por muestras numéricas, declarar cobertura de intervalos de cinco minutos y omitir GMI con menos de 14 días o cobertura inferior al 70 %. Indicar versión y evitar extrapolar franjas filtradas.
+- [Guía personal](https://assets.ctfassets.net/k5s5iz8jouwn/2DxqKVWWoh1d1NoLP46ICi/575929f26a8823f1b3cfdd60c4abc9e2/user-guide-tandem-source-personal-es-intl-aw1020567.pdf#page=14). Los ajustes se pueden copiar pero falta una muestra nativa. Admitir transcripción por fila con hora de observación y tramo. No inferir el momento de activación.
+- [Formato aidR](https://cran.r-project.org/web/packages/aidR/vignettes/format-tandem-source.html). Separar glucemia manual de MCG. La procedencia capilar de Glucosa.csv requiere confirmación del operador. Sumar únicamente basal horaria suministrada en intervalos íntegros.
+- Privacidad y reproducibilidad motivan cálculo local y exportación HTML sin red con impresión a PDF desde el navegador. No se incorporan APIs externas.

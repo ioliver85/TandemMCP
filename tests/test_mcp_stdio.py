@@ -122,7 +122,9 @@ async def test_timeline(client, tmp_path):
 
 async def test_status(client, tmp_path):
     tools = (await client.list_tools()).tools
-    assert {t.name for t in tools} == {
+    from tandem_mcp.analysis import TOOLS
+
+    assert {t.name for t in tools} == set(TOOLS) | {
         "get_latest_glucose",
         "get_glucose_history",
         "get_therapy_timeline",
@@ -265,3 +267,40 @@ async def test_watch_while_mcp_running(client, tmp_path):
     assert (await call(client, "get_source_status"))["reading_count"] == before[
         "reading_count"
     ] + 1
+
+
+async def test_review_and_ui(client, tmp_path):
+    from tandem_mcp.report import UI
+
+    db = tmp_path / "private.db"
+    import_csv([b"Timestamp,CGM Glucose Value (mg/dL)\n2026-12-11T19:00Z,101\n"], db)
+    tools = {t.name: t for t in (await client.list_tools()).tools}
+    assert tools["prepare_clinical_review"].meta["ui"]["resourceUri"] == UI
+    page = (await client.read_resource(UI)).contents[0]
+    assert (
+        page.mime_type == "text/html;profile=mcp-app" and "ui/initialize" in page.text
+    )
+    for name in tools:
+        if name in {
+            "get_latest_glucose",
+            "get_source_status",
+            "get_therapy_timeline",
+            "get_glucose_history",
+        }:
+            continue
+        data = await call(client, name, **WINDOW, options={"tz": "UTC", "low": 105})
+        assert (
+            data["range"] == [105, 180]
+            and data["last_import_at"]
+            and data["tz"] == "UTC"
+        )
+        if name == "prepare_clinical_review":
+            assert (
+                data["metrics"]["tbr_pct"] == 100
+                and data["episodes"][0]["extreme"] == 101
+            )
+    for opts in ({"tz": "PRIVATE"}, {"low": 400}, {"nope": "PRIVATE"}):
+        result = await client.call_tool(
+            "get_glucose_metrics", WINDOW | {"options": opts}
+        )
+        assert result.is_error and "PRIVATE" not in str(result.content)

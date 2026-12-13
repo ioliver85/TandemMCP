@@ -1,0 +1,2 @@
+# Validación sintética
+Desde la raíz con Python 3.12 y uv, ejecutar `uv sync --locked` y `uv run --locked pytest -q`. El cliente de tests/test_language.py descubre e invoca cada contrato con ambos idiomas. tests/test_analysis.py cubre cálculos y contexto. Ejecutar `uv run --locked python examples/analysis_demo.py` para generar un informe ficticio, activar curvas y usar Imprimir → Guardar como PDF. Comprobar la ausencia de solicitudes remotas. Ver [contrato](contracts/analysis.md).

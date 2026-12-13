@@ -64,6 +64,31 @@ def parse_args():
         "Import a batch of local CSV files",
     )
     load.add_argument("paths", type=Path, nargs="+", metavar="CSV")
+    load.add_argument(
+        "--confirm-capillary",
+        action="store_true",
+        help=tr("Confirmar Glucosa.csv como capilar", "Confirm BG.csv as capillary"),
+    )
+    context = command(
+        "import-context",
+        "Importar diario y ajustes locales",
+        "Import local diary and settings",
+    )
+    context.add_argument("path", type=Path, metavar="CSV")
+    context.add_argument("--tz", help=tr("Zona IANA", "IANA zone"))
+    report = command(
+        "report",
+        "Crear informe HTML local imprimible",
+        "Create printable local HTML report",
+    )
+    report.add_argument("output", type=Path, metavar="HTML")
+    for arg in ("--start", "--end"):
+        report.add_argument(
+            arg, required=True, help=tr("ISO con desfase", "ISO with offset")
+        )
+    report.add_argument("--tz", default="Europe/Madrid")
+    report.add_argument("--low", type=float, default=70)
+    report.add_argument("--high", type=float, default=180)
     watch = command(
         "watch",
         "Importar CSV y ZIP de una carpeta local",
@@ -127,7 +152,7 @@ def parse_args():
         "Mostrar la configuración local del cliente MCP",
         "Print local MCP client configuration",
     )
-    for mode in (parser, load, watch, serve, config):
+    for mode in (parser, load, watch, serve, config, context, report):
         mode.add_argument(
             "-h",
             "--help",
@@ -175,11 +200,48 @@ def main():
         build(args.db, args.lang).run(transport="stdio")
         return
     try:
+        if args.command == "report":
+            from . import analysis, store
+            from .report import render
+
+            if args.output.suffix.lower() != ".html":
+                raise Invalid("Se requiere un archivo HTML nuevo.")
+            with store.reader(args.db) as db:
+                data = analysis.run(
+                    db,
+                    "prepare_clinical_review",
+                    args.start,
+                    args.end,
+                    {"tz": args.tz, "low": args.low, "high": args.high},
+                    args.lang,
+                )
+            content = render(data, args.lang)
+            try:
+                with args.output.open("x", encoding="utf-8") as stream:
+                    stream.write(content)
+            except FileExistsError:
+                raise Invalid("Se requiere un archivo HTML nuevo.") from None
+            return 0
         if args.command == "watch":
             from .watch import run
 
             return run(args)
-        print(json.dumps(import_csv(args.paths, args.db, args.tz, args.series)))
+        if args.command == "import-context":
+            from .context import import_context
+
+            print(json.dumps(import_context(args.path, args.db, args.tz)))
+            return 0
+        print(
+            json.dumps(
+                import_csv(
+                    args.paths,
+                    args.db,
+                    args.tz,
+                    args.series,
+                    confirm_capillary=args.confirm_capillary,
+                )
+            )
+        )
     except KeyboardInterrupt:
         return 0
     except Invalid as exc:

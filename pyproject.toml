@@ -1,6 +1,6 @@
 [project]
 name = "tandem-mcp"
-version = "0.1.0b1"
+version = "0.7.0b1"
 description = "Read-only MCP server for querying glucose and insulin history from local Tandem Source exports."
 license = "MIT"
 license-files = ["LICENSE"]

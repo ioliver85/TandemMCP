@@ -96,4 +96,4 @@ Explicit LO/LOW, HI/HIGH and comparison markers retain their status and any thre
 
 CGM identity uses pump and timestamp. Insulin events use an event ID when available. Otherwise basal identity uses time and class, and bolus identity uses the timestamp kind, time, type and method. Ambiguous same-file keys without IDs are rejected. Across reports, matching keys must have identical contents. Use a consistent export layout because changing identifiers can defeat matching. Previously unseen older readings are accepted.
 
-Suspensions, Sleep and Exercise modes, alerts and infusion set changes remain unsupported. The importer does not infer them from other readings.
+For diary entries, infusion set changes, confirmed capillary imports and bolus settings see the [analysis guide](analysis.md). Suspensions, Sleep and Exercise modes and alerts remain unsupported. The importer does not infer them from other readings.

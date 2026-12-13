@@ -1,0 +1,312 @@
+"""Local analysis over an immutable snapshot. All instant arithmetic uses UTC."""
+
+import json
+from bisect import bisect_left
+from collections import defaultdict
+from datetime import datetime, timedelta
+from functools import cached_property
+from math import ceil
+from statistics import fmean, pstdev
+from typing import Annotated, NamedTuple
+from zoneinfo import ZoneInfo
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from .dates import Invalid, timestamp, utc
+
+MIN = timedelta(minutes=1)
+HOUR = 60 * MIN
+DAY = 24 * HOUR
+STEP = 5 * MIN
+ERROR = "Argumentos de consulta inválidos."
+Hour = Annotated[int, Field(ge=0, lt=24)]
+Tag = Annotated[str, Field(pattern=r"^[a-z0-9_-]{1,32}$")]
+
+
+class Options(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True, allow_inf_nan=False)
+    tz: str = "Europe/Madrid"
+    low: float = Field(default=70, gt=0)
+    high: float = Field(default=180, gt=0)
+    limit: int = Field(default=20, ge=1, le=100)
+
+
+class Filter(Options):
+    weekdays: list[Annotated[int, Field(ge=1, le=7)]] | None = Field(
+        default=None, min_length=1, max_length=7
+    )
+    from_hour: Hour = 0
+    to_hour: int = Field(default=24, ge=1, le=24)
+    tag: Tag | None = None
+
+
+class Compare(Filter):
+    ref_start: str | None = None
+    ref_end: str | None = None
+    ref_weekdays: list[Annotated[int, Field(ge=1, le=7)]] | None = Field(
+        default=None, min_length=1, max_length=7
+    )
+    ref_tag: Tag | None = None
+
+
+class Change(Options):
+    change_at: str | None = None
+
+
+def instant(value):
+    return datetime.fromisoformat(timestamp(value, query=True))
+
+
+def validate(a, b):
+    if not a < b <= a + 366 * DAY:
+        raise Invalid(ERROR)
+
+
+class Row(NamedTuple):
+    at: datetime
+    data: dict
+
+    @property
+    def value(self):
+        return self.data["value"]
+
+    def public(self):
+        return {"at": utc(self.at), **self.data}
+
+
+class Series(list):
+    def index_at(self, at):
+        return bisect_left(self, at, key=lambda row: row.at)
+
+    def between(self, a, b):
+        return Series(self[self.index_at(a) : self.index_at(b)])
+
+    def nearest(self, at, tolerance=5 * MIN):
+        i = self.index_at(at)
+        row = min(
+            self[max(i - 1, 0) : i + 1], key=lambda r: abs(r.at - at), default=None
+        )
+        return row if row and abs(row.at - at) <= tolerance else None
+
+
+def ticks(a, b):
+    while a < b:
+        yield a
+        a += STEP
+
+
+def rounded(x):
+    return round(x, 2) if x is not None else None
+
+
+def mean(values):
+    data = [x for x in values if x is not None]
+    return rounded(fmean(data)) if data else None
+
+
+def pct(n, d):
+    return rounded(100 * n / d) if d else None
+
+
+def difference(a, b):
+    return rounded(a - b) if a is not None and b is not None else None
+
+
+def quantiles(values):
+    s = sorted(values)
+    result = {}
+    for p in (5, 25, 50, 75, 95):
+        if not s:
+            result[f"p{p}"] = None
+            continue
+        i = (len(s) - 1) * p / 100
+        result[f"p{p}"] = rounded(s[int(i)] + (i - int(i)) * (s[ceil(i)] - s[int(i)]))
+    return result
+
+
+def stats(rows, expected, opt, *, full=False, origin=None):
+    numbers = [r for r in rows if r.value is not None]
+    v = [r.value for r in numbers]
+    n = len(v)
+    low = sum(x < opt.low for x in v)
+    high = sum(x > opt.high for x in v)
+    avg = fmean(v) if n else None
+    sd = pstdev(v) if n else None
+    occupied = len({(r.at - origin) // STEP for r in numbers}) if origin else n
+    coverage = pct(min(expected, occupied), expected)
+    return {
+        "numeric": n,
+        "in_range": n - low - high,
+        "non_numeric": len(rows) - n,
+        "expected": expected,
+        "coverage_pct": coverage,
+        "mean": rounded(avg),
+        "sd": rounded(sd),
+        "cv_pct": pct(sd, avg),
+        "tir_pct": pct(n - low - high, n),
+        "tbr_pct": pct(low, n),
+        "tar_pct": pct(high, n),
+        "gmi_pct": rounded(3.31 + 0.02392 * avg)
+        if full and expected >= 4032 and occupied >= expected * 0.7 and avg is not None
+        else None,
+    }
+
+
+class Window:
+    def __init__(self, db, a, b, opt):
+        validate(a, b)
+        self.db, self.a, self.b, self.o = db, a, b, opt
+        self.zone = ZoneInfo(opt.tz)
+        self.rows = defaultdict(Series)
+        if db:
+            for kind, t, payload in db.execute(
+                """SELECT kind,at,payload FROM events WHERE at>=? AND at<?
+                AND kind IN ('glucose','bolus','basal','settings','bolus_settings','diary','site_change','capillary')
+                ORDER BY at,id""",
+                (utc(a), utc(b)),
+            ):
+                data = json.loads(payload)
+                if (
+                    kind == "glucose"
+                    and data["unit"] == "mmol/L"
+                    and data["value"] is not None
+                ):
+                    data["value"] = round(data["value"] * 18, 6)
+                    data["unit"] = "mg/dL"
+                if kind == "basal" and data["kind"] != "aggregate":
+                    continue
+                self.rows[kind].append(Row(datetime.fromisoformat(t), data))
+
+    def local(self, t):
+        return t.astimezone(self.zone)
+
+    @property
+    def glucose(self):
+        return self.rows["glucose"]
+
+    @cached_property
+    def numeric(self):
+        return Series(r for r in self.glucose if r.value is not None)
+
+    @property
+    def bolus(self):
+        return self.rows["bolus"]
+
+    @cached_property
+    def tagged(self):
+        return {
+            self.local(r.at).date()
+            for r in self.rows["diary"]
+            if r.data["tag"] == self.o.tag
+        }
+
+    def includes(self, t):
+        if not isinstance(self.o, Filter):
+            return True
+        local = self.local(t)
+        o = self.o
+        in_hours = (
+            o.from_hour <= local.hour < o.to_hour
+            if o.from_hour < o.to_hour
+            else local.hour >= o.from_hour or local.hour < o.to_hour
+        )
+        return (
+            in_hours
+            and (not o.weekdays or local.isoweekday() in o.weekdays)
+            and (not o.tag or local.date() in self.tagged)
+        )
+
+    @cached_property
+    def selected(self):
+        return Series(r for r in self.glucose if self.includes(r.at))
+
+    @cached_property
+    def slots(self):
+        return [t for t in ticks(self.a, self.b) if self.includes(t)]
+
+    def period(self):
+        return {"start": utc(self.a), "end": utc(self.b)}
+
+    def metrics(self):
+        return stats(
+            self.selected,
+            len(self.slots),
+            self.o,
+            origin=self.a,
+            full=len(self.slots) == ceil((self.b - self.a) / STEP)
+            and self.b - self.a >= 14 * DAY,
+        )
+
+    def reference(self):
+        o = self.o
+        if bool(o.ref_start) != bool(o.ref_end):
+            raise Invalid(ERROR)
+        a, b = (
+            (instant(o.ref_start), instant(o.ref_end))
+            if o.ref_start
+            else (self.a - (self.b - self.a), self.a)
+        )
+        changes = {}
+        if o.ref_weekdays:
+            changes["weekdays"] = o.ref_weekdays
+        if o.ref_tag:
+            changes["tag"] = o.ref_tag
+        return Window(self.db, a, b, o.model_copy(update=changes))
+
+
+def profile(w):
+    groups = defaultdict(list)
+    expected = defaultdict(int)
+    for t in w.slots:
+        expected[w.local(t).hour] += 1
+    for r in w.selected:
+        groups[w.local(r.at).hour].append(r)
+    return [
+        {
+            "hour": h,
+            **stats(groups[h], expected[h], w.o, origin=w.a),
+            **quantiles(r.value for r in groups[h] if r.value is not None),
+        }
+        for h in range(24)
+    ]
+
+
+def metrics(w):
+    return {"metrics": w.metrics(), "hourly": profile(w)}
+
+
+def compare(w, ref=None):
+    ref = ref or w.reference()
+    a, b = w.metrics(), ref.metrics()
+    hourly = [
+        {
+            "hour": x["hour"],
+            "delta_tir_pp": difference(x["tir_pct"], y["tir_pct"]),
+            "current": x["tir_pct"],
+            "reference": y["tir_pct"],
+            "counts": [x["numeric"], y["numeric"]],
+            # Each hourly count uses its full period's denominator.
+            "contribution_pp": rounded(
+                100 * (x["in_range"] / a["numeric"] - y["in_range"] / b["numeric"])
+            )
+            if a["numeric"] and b["numeric"]
+            else None,
+        }
+        for x, y in zip(profile(w), profile(ref))
+    ]
+    return {
+        "current": w.period() | a,
+        "reference": ref.period() | b,
+        "delta": {k: difference(a[k], b[k]) for k in a},
+        "hourly": hourly,
+    }
+
+
+def before_after(w):
+    if w.o.change_at:
+        pivot = instant(w.o.change_at)
+    else:
+        pivot = w.a + (w.b - w.a) / 2
+    if not w.a < pivot < w.b:
+        raise Invalid(ERROR)
+    return compare(Window(w.db, pivot, w.b, w.o), Window(w.db, w.a, pivot, w.o))

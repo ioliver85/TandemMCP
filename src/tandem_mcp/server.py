@@ -7,7 +7,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import StrictInt, ValidationError
 
-from . import __version__, store
+from . import __version__, analysis, store
 from .dates import Invalid
 from .messages import message
 
@@ -73,8 +73,8 @@ def build(path, lang="es"):
     @server.tool(
         annotations=READ_ONLY,
         description=tr(
-            "Cronología en [start,end), ISO con desfase, hasta 30 días. Tipos glucose, basal, bolus, carbs por defecto. También suspension, sleep, exercise, alert, site_change. Límite 1–1000. Reutiliza next_cursor con iguales argumentos. No sumar agregados y dosis. Carbs usa el hito del bolo.",
-            "Timeline in [start,end), ISO timestamps with offsets, up to 30 days. Defaults to glucose, basal, bolus and carbs. Check unsupported suspension, sleep, exercise, alert and site_change via status. Limit 1–1000. Repeat arguments with next_cursor. Never add aggregates to individual doses. Carb times are bolus timestamps.",
+            "Cronología en [start,end), ISO con desfase, hasta 30 días. Tipos glucose, basal, bolus, carbs por defecto. Opcionales diary, capillary, settings, bolus_settings, site_change. Límite 1–1000. Reutiliza next_cursor con iguales argumentos. No sumar agregados y dosis. Carbs usa el hito del bolo.",
+            "Timeline in [start,end), ISO timestamps with offsets, up to 30 days. Defaults to glucose, basal, bolus and carbs. Optional diary, capillary, settings, bolus_settings, site_change. Limit 1–1000. Repeat arguments with next_cursor. Never add aggregates to individual doses. Carb times are bolus timestamps.",
         ),
     )
     def get_therapy_timeline(
@@ -91,7 +91,7 @@ def build(path, lang="es"):
                 end,
                 limit,
                 cursor,
-                list(store.SUPPORTED) if types is None else types,
+                list(store.DEFAULT_TYPES) if types is None else types,
             )
 
     @server.tool(
@@ -116,4 +116,41 @@ def build(path, lang="es"):
         with query(path, lang) as db:
             return store.status(db)
 
+    from .report import UI, render
+
+    @server.resource(UI, mime_type="text/html;profile=mcp-app", meta={"ui": {}})
+    def charts() -> str:
+        return render(None, lang)
+
+    def register(name, model, es, en):
+        ui = (
+            {"ui": {"resourceUri": UI}}
+            if name
+            in (
+                "prepare_clinical_review",
+                "find_similar_situations",
+                "get_episode_context",
+                "get_glucose_metrics",
+            )
+            else None
+        )
+
+        @server.tool(
+            name=name,
+            annotations=READ_ONLY,
+            meta=ui,
+            description=tr(es, en)
+            + tr(
+                ". ISO con desfase, hasta 366 días (contexto 24 h). Análisis histórico en mg/dL. Opciones en options.",
+                ". ISO with offset, up to 366 days (context 24 h). Historical analysis in mg/dL. Use options for filters.",
+            ),
+        )
+        def analyze(
+            start: str, end: str, options: model | None = None
+        ) -> dict[str, Any]:
+            with query(path, lang) as db:
+                return analysis.run(db, name, start, end, options, lang)
+
+    for name, (model, _, es, en) in analysis.TOOLS.items():
+        register(name, model, es, en)
     return server

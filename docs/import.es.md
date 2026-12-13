@@ -129,5 +129,5 @@ temporal. Las pruebas del repositorio utilizan solo filas sintéticas.
 - Bolo aporta la hora de finalización y la insulina suministrada. La solicitada y el inicio general quedan en `null`. La parte extendida tiene sus propias fechas y estado. Se conservan las categorías originales en español. El tipo «Anular» y el estado de finalización son campos distintos. Los carbohidratos positivos originan eventos asociados al bolo.
 - La compatibilidad comprobada se limita a estas cabeceras y categorías. Un cambio de formato o de unidad requiere otra validación.
 
-Suspensiones, Sueño, Ejercicio, alertas y cambios de equipo siguen sin soporte.
+Consulta la [guía de análisis](analysis.es.md) para el diario, los cambios de equipo, la glucemia capilar confirmada y los ajustes de bolos. Suspensiones, Sueño, Ejercicio y alertas siguen sin soporte.
 No se infieren de otras mediciones. Consulta la [guía de validación](../specs/002-watch-exports/quickstart.md).

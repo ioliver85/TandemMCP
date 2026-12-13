@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/ioliver85/TandemMCP/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ioliver85/TandemMCP/actions/workflows/ci.yml)
 [![Python 3.12+](docs/assets/python.svg)](pyproject.toml)
-[![0.1.0-beta.1](docs/assets/version.svg)](CHANGELOG.md)
+[![0.7.0-beta.1](docs/assets/version.svg)](CHANGELOG.md)
 
 **English** · [Español](README.es.md) · [Import guide](docs/import.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
@@ -12,7 +12,7 @@ Query glucose and insulin history from Tandem Source exports through a local, re
 
 > What glucose readings, basal insulin and boluses were recorded yesterday between 20:00 and 23:00 in Madrid? Check every page and show one timeline in local time.
 
-Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLite. Your MCP client starts TandemMCP over **stdio** and can query that history through four tools. The server requires no portal credentials and opens no network port.
+Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLite. Your MCP client starts TandemMCP over **stdio** and can query that history through four history tools and 18 analytical tools. The server requires no portal credentials and opens no network port.
 
 > [!IMPORTANT]
 > This independent project is unaffiliated with Tandem Diabetes Care. It only shows imported history. It provides no live monitoring, pump control or dosing advice. Your AI client may forward results to its provider. Review its privacy settings before connecting personal data.
@@ -21,11 +21,17 @@ Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLi
 
 [Rebuild this three-hour example](examples/render_demo.py) with `uv run --locked python examples/render_demo.py`. The chart uses an isolated synthetic history. The short installation test below uses a separate five-event timeline.
 
+## Analysis and reports
+
+Ask “Which nights had low readings in the last two weeks? Compare with the previous fortnight and show curves and gaps.” Analyze up to 366 days per period, find similar situations, review meals and automatic boluses, or import diary entries and settings. See the [analysis guide](docs/analysis.md) for filters, missing data and upgrades.
+
+Run `uv run --locked python examples/analysis_demo.py` and open `build/demo.html` for an interactive synthetic report with PDF printing. After upgrading, run `uv sync --locked` and restart the MCP client.
+
 ## Try it with synthetic data
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), download or clone the repository and open a terminal in its root. The project requires Python 3.12 or later and selects 3.12 by default.
 
-**Windows shortcut.** With uv installed, double-click [Install.cmd](Install.cmd). It installs the locked runtime, tests the four tools with synthetic data and prints a local client configuration. No administrator access or Tandem account is required.
+**Windows shortcut.** With uv installed, double-click [Install.cmd](Install.cmd). It installs the locked runtime, tests the four basic tools with synthetic data and prints a local client configuration. No administrator access or Tandem account is required.
 
 **Terminal installation** on Windows, Linux or macOS
 
@@ -34,7 +40,7 @@ uv sync --locked
 uv run --locked python examples/check_client.py --lang en
 ```
 
-The [example](examples/check_client.py) imports the [sample CSV](tests/fixtures/tandem-synthetic.csv) twice into a temporary database and calls all four tools with the official Python MCP client. The second import adds zero records. The filtered timeline contains these five events, shown here in Madrid time.
+The [example](examples/check_client.py) imports the [sample CSV](tests/fixtures/tandem-synthetic.csv) twice into a temporary database and calls the four basic tools with the official Python MCP client. The second import adds zero records. The filtered timeline contains these five events, shown here in Madrid time.
 
 | Time | Event | Recorded details |
 | --- | --- | --- |
@@ -81,7 +87,7 @@ Reload the client and ask **“Which data types have been imported, and how rece
 | `get_glucose_history` | Sensor readings in chronological order with their original units. |
 | `get_therapy_timeline` | One timeline filtered by `glucose`, `basal`, `bolus` or `carbs`. Defaults to all four. |
 
-Queries accept ISO timestamps with an explicit offset, include the start and exclude the end. Each window spans up to **30 days**. Results use UTC. See [query examples and pagination](docs/import.md#query-a-time-window).
+The two raw history queries accept ISO timestamps with an explicit offset, include the start and exclude the end. Each window spans up to **30 days**. Results use UTC. See [query examples and pagination](docs/import.md#query-a-time-window).
 
 ## Data coverage
 
@@ -91,7 +97,7 @@ Queries accept ISO timestamps with an explicit offset, include the start and exc
 | English · separate files | Synthetic tests based on public layout references. Other regions still need confirmation. |
 | Combined CSV | Experimental synthetic layout only. |
 
-Suspensions, Sleep and Exercise modes, alerts and infusion set changes are currently unsupported.
+Infusion set changes require local diary entries. Suspensions, Sleep and Exercise modes and alerts lack verified CSV support.
 
 An empty interval can reflect missing records. **Never add hourly basal delivery totals to individual basal doses.** The [format guide](docs/import.md#supported-formats) explains how to interpret each source.
 

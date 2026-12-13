@@ -11,8 +11,15 @@ from pathlib import Path
 from .dates import Invalid, timestamp, utc
 
 SOURCE = "tandem_source_csv"
-SUPPORTED = ("glucose", "basal", "bolus", "carbs")
-TYPES = SUPPORTED + ("suspension", "sleep", "exercise", "alert", "site_change")
+DEFAULT_TYPES = ("glucose", "basal", "bolus", "carbs")
+SUPPORTED = DEFAULT_TYPES + (
+    "diary",
+    "site_change",
+    "capillary",
+    "settings",
+    "bolus_settings",
+)
+TYPES = SUPPORTED + ("suspension", "sleep", "exercise", "alert")
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -228,7 +235,12 @@ def page(db, start, end, limit, cursor, types=None):
         else:
             data = reading(at, payload) if kind == "glucose" else json.loads(payload)
             items.append(
-                {"type": kind, "occurred_at": at, "source": SOURCE, "data": data}
+                {
+                    "type": kind,
+                    "occurred_at": at,
+                    "source": data.get("origin", SOURCE),
+                    "data": data,
+                }
             )
     if len(rows) > limit:
         response["next_cursor"] = token(offset + limit)

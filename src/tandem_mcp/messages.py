@@ -3,6 +3,9 @@
 import re
 
 ENGLISH = {
+    "Agregados basales solapados.": "Overlapping basal aggregates.",
+    "Se requiere un archivo HTML nuevo.": "A new HTML file is required.",
+    "Contexto local inválido.": "Invalid local context.",
     "Cantidad no válida.": "Invalid amount.",
     "Cantidad no finita.": "Amount must be finite.",
     "Lectura MCG vacía.": "Missing CGM reading.",

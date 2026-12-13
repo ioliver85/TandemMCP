@@ -861,7 +861,7 @@ wheels = [
 
 [[package]]
 name = "tandem-mcp"
-version = "0.1.0b1"
+version = "0.7.0b1"
 source = { editable = "." }
 dependencies = [
     { name = "mcp" },

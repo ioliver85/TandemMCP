@@ -1,5 +1,11 @@
 # Changelog / Historial de cambios
 
+## 0.7.0-beta.1
+
+**English** · Local cumulative beta covering the 0.2–0.7 roadmap. Adds 18 read-only tools for metrics, nights, meals, automatic boluses, settings, context, historical matching, recurring patterns and visit reports. Adds optional context and confirmed capillary imports, MCP Apps views and offline printable HTML. See [analysis and upgrades](docs/analysis.md). Existing databases remain readable.
+
+**Español** · Beta local acumulativa del roadmap 0.2 a 0.7. Añade 18 consultas de métricas, noches, comidas, bolos automáticos, ajustes, contexto, antecedentes, patrones e informes. Incorpora importación opcional del diario y glucemia capilar confirmada, vistas MCP Apps y HTML imprimible. Consulta [análisis y actualización](docs/analysis.es.md). Conserva la lectura de las bases anteriores.
+
 ## 0.1.0-beta.1
 
 **English** · First beta for read-only access to historical Tandem Source exports.

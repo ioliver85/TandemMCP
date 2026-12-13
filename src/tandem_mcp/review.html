@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="__LANG__"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>TandemMCP · __LANG__</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.5 system-ui,sans-serif;color:#193947;background:#f2f6f7;margin:0;font-variant-numeric:tabular-nums}
+main{max-width:970px;margin:auto;padding:clamp(12px,3vw,34px)}
+header{border-top:5px solid #08786d;padding:18px 0}
+h1,h2,p{margin:0 0 8px}h1{font-size:clamp(24px,4vw,36px);line-height:1.2;letter-spacing:-.04em}
+h2{font-size:18px;letter-spacing:-.02em}small,footer,output{color:#486573;display:block;font-size:13px}
+section,.card{background:white;border:1px solid #d6e1e4;border-radius:12px;padding:18px;margin-bottom:12px;break-inside:avoid}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.card{padding:14px}.card b{font-size:24px;color:#07695e;display:block}
+button,select{font:inherit;border:1px solid #b1c8cc;border-radius:7px;background:white;padding:7px 12px;color:inherit;max-width:100%}
+button{background:#086a62;color:white;float:right;cursor:pointer}
+svg{display:block;width:100%;margin:12px 0;overflow:visible}svg text{font:14px system-ui;fill:#4c6570}
+.scroll{overflow:auto}table{width:100%;font-size:14px;border-collapse:collapse;white-space:nowrap}td,th{padding:7px;text-align:right;border-bottom:1px solid #e6eced}td:first-child,th:first-child{text-align:left}
+th{color:#486573;font-weight:600}output{min-height:21px}footer{margin-top:12px}
+@media(max-width:480px){section{padding:12px}body{font-size:14px}.grid{grid-template-columns:1fr 1fr}.card b{font-size:20px}svg text{font-size:20px}button{float:none;margin-bottom:8px}}
+@media print{body{background:white;font-size:11px}button,select,output{display:none}main{padding:0}section,.card{padding:10px}table,small,footer{font-size:11px}svg{max-height:185px}.scroll{overflow:visible}.grid{grid-template-columns:repeat(4,1fr)}th,td{padding:4px}header{padding:8px 0}*{print-color-adjust:exact}}
+</style></head>
+<body><main id="root"></main>
+<script>
+"use strict";
+const root=document.querySelector("main"), en=document.documentElement.lang==="en", t=(es,us)=>en?us:es;
+const n=(x,s="")=>x==null?"—":x+s;
+function add(parent,name,text,cls){
+ const e=document.createElement(name);if(text!=null)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e;
+}
+function panel(name){const box=add(root,"section");add(box,"h2",name);return box}
+function table(box,head,rows){
+ if(!rows.length){add(box,"small",t("Sin registros","No records"));return}
+ const el=add(add(box,"div",null,"scroll"),"table");
+ [head,...rows].forEach((row,i)=>{const tr=add(el,"tr");row.forEach(x=>add(tr,i?"td":"th",n(x)))})
+}
+function chart(box,series,range,unit,step){
+ const svg=add(box,"div"), read=add(box,"output"), colors=["#08796d","#c35b21","#5758a1","#b42b5f","#245e9a"];
+ const select=series.length>1?add(box,"select"):null;
+ if(select){select.setAttribute("aria-label",t("Seleccionar curva","Select curve"));[t("Todas las curvas","All curves"),...series.map(s=>s.label)].forEach(s=>add(select,"option",s));select.onchange=draw}
+ function draw(){
+  svg.replaceChildren();
+  const graph=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  svg.append(graph);graph.setAttribute("viewBox","0 0 800 248");graph.setAttribute("role","img");graph.setAttribute("aria-label",box.querySelector("h2").textContent);
+  function shape(kind,attrs,text){
+   const el=document.createElementNS(graph.namespaceURI,kind);
+   for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+   if(text!=null)el.textContent=text;graph.append(el);return el
+  }
+  const lines=series.filter((s,i)=>!select||!select.selectedIndex||i===select.selectedIndex-1);
+  const pts=lines.flatMap(s=>s.points), min=Math.min(0,...pts.map(p=>p[0])),max=Math.max(1,...pts.map(p=>p[0]));
+  const top=Math.max(220,range[1]+20,...pts.map(p=>p[1]||0)),X=x=>48+(x-min)*716/(max-min),Y=y=>212-y*196/top;
+  shape("rect",{x:48,y:Y(range[1]),width:716,height:Y(range[0])-Y(range[1]),fill:"#dff3ea"});
+  for(const v of [0,...range,Math.round(top)]){
+   shape("line",{x1:48,x2:764,y1:Y(v),y2:Y(v),stroke:"#c2d4d8"});
+   shape("text",{x:40,y:Y(v)+5,"text-anchor":"end"},v);
+  }
+  for(let i=0;i<5;i++){const v=Math.round(min+(max-min)*i/4);shape("text",{x:X(v),y:238,"text-anchor":"middle"},v+unit)}
+  lines.forEach((s)=>{
+   let d="",last=null;
+   const color=colors[series.indexOf(s)%colors.length];
+   for(const [x,y] of s.points){
+    if(y==null){last=null;continue}
+    d+=(last==null||x-last>step?"M":"L")+X(x)+" "+Y(y)+" ";last=x;
+    const c=shape("circle",{cx:X(x),cy:Y(y),r:2.8,fill:color});
+    c.onmouseenter=()=>read.textContent=s.label+" · "+x+unit+" · "+y+" mg/dL";
+   }
+   shape("path",{d,stroke:color,fill:"none","stroke-width":2.4,"pointer-events":"none"})
+  });
+  read.textContent=t("Pasa el cursor por los puntos para ver los valores.","Hover over a point for details.");
+ }
+ draw()
+}
+function render(d){
+ root.replaceChildren();
+ const date=s=>s?new Date(s).toLocaleString(en?"en-GB":"es-ES",{timeZone:d.tz,dateStyle:"short",timeStyle:"short"}):"—";
+ const header=add(root,"header");
+ add(header,"button",t("Imprimir / PDF","Print / PDF")).onclick=()=>window.print();
+ if(d.synthetic)add(header,"b","DEMOSTRACIÓN · DATOS SINTÉTICOS");add(header,"small","TandemMCP   /   "+d.tz);
+ add(header,"h1",d.months?t("Resumen para consulta","Visit summary"):t("Historial de glucosa","Glucose history"));
+ add(header,"p",date(d.start)+" – "+date(d.end)+"   ·   "+d.range.join("–")+" mg/dL");
+ if(d.metrics){
+  const grid=add(root,"div",null,"grid"),m=d.metrics;
+  for(const [label,x] of [[t("Tiempo en rango","Time in range"),n(m.tir_pct,"%")],[t("Media","Mean"),n(m.mean," mg/dL")],[t("Cobertura","Coverage"),n(m.coverage_pct,"%")],["GMI · 2018",n(m.gmi_pct,"%")]]){
+   const c=add(grid,"div",null,"card");add(c,"small",label);add(c,"b",x);
+  }
+  const box=panel(t("Perfil horario · mg/dL","Hourly profile · mg/dL"));
+  add(box,"small",t("Mediana en verde · percentiles 25 y 75 · hora local","Median in green · percentiles 25 and 75 · local hour"));
+  chart(box,["p50","p25","p75"].map(k=>({label:k,points:d.hourly.map(r=>[r.hour,r[k]])})),d.range,"h",1);
+  add(box,"small",m.numeric+" / "+m.expected+t(" muestras numéricas / previstas · fuera de escala "," numeric / expected samples · outside scale ")+m.non_numeric)
+ }
+ if(d.months){
+  const box=panel(t("Comparación y evolución mensual","Comparison and monthly trends"));
+  const c=d.comparison;
+  add(box,"small",t("Referencia ","Reference ")+date(c.reference.start)+" – "+date(c.reference.end));
+  table(box,[t("Periodo","Period"),"TBR %","TIR %","TAR %","CV %",t("Media","Mean"),t("Cobertura %","Coverage %")],
+   [[t("Referencia","Reference"),c.reference],[t("Actual","Current"),c.current],...d.months.map(r=>[r.month,r.metrics])].map(([label,m])=>[label,m.tbr_pct,m.tir_pct,m.tar_pct,m.cv_pct,m.mean,m.coverage_pct]));
+  const night=d.overnight,ms=d.meals,a=d.automation,details=panel(t("Noches y bomba","Overnight and pump"));
+  table(details,[t("Indicador","Metric"),t("Resultado","Result")],[
+   [t("Noches con lecturas bajas / con datos","Nights with lows / observed"),night.nights_with_low+" / "+night.nights_with_data],
+   [t("Noches recortadas por las fechas de consulta","Nights clipped by the selected period"),night.clipped_nights_with_data],
+   [t("Bolos con hidratos · subida media observada","Carb boluses · mean observed rise"),ms.count+" · "+n(ms.mean_rise," mg/dL")],
+   [t("Bolos automáticos registrados","Recorded automatic boluses"),a.automatic_count+" · "+n(a.automatic_units," U")],
+   [t("Basal horaria registrada · intervalos","Recorded hourly basal · intervals"),n(a.basal_units," U")+" · "+a.basal_intervals],
+   [t("Cambios de ajustes observados","Observed settings changes"),d.settings.count]]);
+  const fields={carb_ratio:t("Ratio (g/U)","Ratio (g/U)"),correction_factor:t("Factor (mg/dL por U)","Factor (mg/dL per U)"),target_mg_dl:t("Objetivo (mg/dL)","Target (mg/dL)"),basal_rate:"Basal (U/h)"};
+  for(const r of d.settings.changes)add(details,"small",date(r.observed_at)+" · "+r.profile+" "+r.segment+" · "+fields[r.field]+" "+n(r.before)+" → "+n(r.after));
+  const names={low:t("Baja","Low"),high:t("Alta","High"),automatic_bolus:t("Bolo automático","Automatic bolus"),high_after_carb_bolus:t("Alta tras bolo con hidratos","High after carb bolus")};
+  table(panel(t("Patrones por hora","Hourly patterns")),[t("Registro","Record"),t("Hora","Hour"),t("Días / observados","Days / observed"),t("Ejemplo","Example")],d.patterns.map(r=>[names[r.kind],r.hour+" h",r.days+" / "+r.observed_days,date(r.examples[0])]));
+ }
+ const curves=d.examples||d.episodes||(d.curve?[{start:d.start,curve:d.curve.map(r=>({minute:Math.round((Date.parse(r.at)-Date.parse(d.start))/60000),value:r.value}))}]:[]);
+ if(curves.length){
+  const box=panel(d.episodes?t("Episodios · muestra de ","Episodes · sample from ")+d.episode_count:t("Curvas superpuestas","Overlaid curves"));
+  add(box,"small",t("Minutos desde el inicio de cada caso · mg/dL","Minutes from each starting time · mg/dL"));
+  chart(box,curves.map(r=>({label:date(r.start||r.at),points:r.curve.map(p=>[p.minute,p.value])})),d.range," min",7.5);
+  if(d.episodes)table(box,[t("Inicio","Start"),t("Extremo","Extreme"),t("Minutos observados","Observed minutes")],curves.map(r=>[date(r.start),r.extreme,r.observed_minutes]));
+ }else if(d.examples)add(root,"p",t("Sin coincidencias","No matches"));
+ if(d.questions){const box=panel(t("Preguntas para la consulta","Questions for the visit"));d.questions.forEach(q=>add(box,"p",q))}
+ add(root,"footer",t("Última medición almacenada ","Latest stored reading ")+date(d.latest_measurement_at)+t(" · Importación "," · Import ")+date(d.last_import_at));
+ add(root,"footer",t("Datos históricos. Los huecos no prueban ausencia de tratamiento. Los porcentajes se estiman con muestras numéricas. Un bolo no confirma la hora de ingesta.","Historical data. Gaps do not establish lack of treatment. Percentages use numeric readings. A bolus does not establish ingestion time."));
+}
+const payload=__PAYLOAD__;
+if(payload)render(payload);
+else if(parent!==window){
+ const send=msg=>parent.postMessage({jsonrpc:"2.0",...msg},"*");
+ add(root,"p",t("Esperando datos…","Waiting for data…"));
+ window.addEventListener("message",e=>{
+  if(e.source!==parent||e.data?.jsonrpc!=="2.0")return;
+  const msg=e.data;
+  if(msg.id===1&&msg.result)send({method:"ui/notifications/initialized",params:{}});
+  if(msg.method==="ui/notifications/tool-result"&&msg.params?.structuredContent)render(msg.params.structuredContent);
+ });
+ send({id:1,method:"ui/initialize",params:{protocolVersion:"2026-01-26",appInfo:{name:"TandemMCP",version:"0.7.0"},appCapabilities:{}}});
+}
+</script></body></html>

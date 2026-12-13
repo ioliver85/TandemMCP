@@ -69,12 +69,17 @@ async def test_real_client_language(tmp_path, lang, word, error, transport):
     server = params if transport == "stdio" else build(tmp_path / "db", lang)
     async with Client(server, read_timeout_seconds=15) as session:
         tools = {t.name: t for t in (await session.list_tools()).tools}
-        assert len(tools) == 4 and word in tools["get_latest_glucose"].description
+        from tandem_mcp.analysis import TOOLS
+
+        assert (
+            len(tools) == 4 + len(TOOLS)
+            and word in tools["get_latest_glucose"].description
+        )
         assert all(t.annotations.read_only_hint for t in tools.values())
         for name in tools:
             args = (
                 {"start": "2026-01-02T00:00Z", "end": "2026-01-02T01:00Z"}
-                if name.endswith(("history", "timeline"))
+                if name not in ("get_source_status", "get_latest_glucose")
                 else {}
             )
             result = await session.call_tool(name, args)

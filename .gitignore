@@ -26,6 +26,8 @@ dist/
 *.sql
 *.xlsx
 *.pdf
+*.html
+!src/tandem_mcp/review.html
 data/
 exports/
 inbox/

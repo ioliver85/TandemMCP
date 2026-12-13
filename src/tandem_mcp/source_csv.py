@@ -230,6 +230,25 @@ def bolus(row, zone):
     }
     key = identity(row, at, milestone, subtype, method)
     events = [Event("bolus", at, data, key)]
+    settings = {
+        name: number(row[label])
+        for label, name in (
+            ("Target BG (mg/dL)", "target_mg_dl"),
+            ("Correction Factor", "correction_factor"),
+            ("Carb Ratio", "carb_ratio"),
+            ("BG (mg/dL)", "bolus_bg_mg_dl"),
+        )
+        if row.get(label)
+    }
+    if settings:
+        events.append(
+            Event(
+                "bolus_settings",
+                at,
+                {"bolus_type": subtype, "delivery_method": method, **settings},
+                key,
+            )
+        )
     if grams:
         events.append(
             Event(
@@ -394,7 +413,9 @@ def csv_stream(source):
     return source.open(encoding="utf-8-sig", newline="")
 
 
-def import_csv(paths, db, tz=None, series=None, *, receipt=None):
+def import_csv(
+    paths, db, tz=None, series=None, *, receipt=None, confirm_capillary=False
+):
     try:
         zone = ImportClock(ZoneInfo(tz) if tz else None)
     except (ValueError, ZoneInfoNotFoundError):
@@ -458,14 +479,37 @@ def import_csv(paths, db, tz=None, series=None, *, receipt=None):
                                 "Descripción MCG no admitida. Se requiere EGV."
                             )
                         kind = row_type(row, column, kinds)
-                    if selected != serial or kind == "capillary":
+                    if selected != serial or (
+                        kind == "capillary"
+                        and not (confirm_capillary and kinds == {"capillary"})
+                    ):
                         counts.setdefault(
                             kind, {"new": 0, "repeated": 0, "excluded": 0}
                         )["excluded"] += 1
                         continue
                     matched = True
                     declared.update(kinds)
-                    for event in parse_row(row, column, zone, kind):
+                    if kind == "capillary":
+                        value = number(row["BG (mg/dL)"])
+                        if not value:
+                            raise Invalid("Cantidad no válida.")
+                        at = timestamp(row["Event Date Time"], zone)
+                        parsed = [
+                            Event(
+                                kind,
+                                at,
+                                {
+                                    "unit": "mg/dL",
+                                    "value": value,
+                                    "origin": "tandem_source_csv",
+                                },
+                                (at,),
+                            )
+                        ]
+                    else:
+                        parsed = parse_row(row, column, zone, kind)
+                    for event in parsed:
+                        declared.add(event.kind)
                         counts.setdefault(
                             event.kind, {"new": 0, "repeated": 0, "excluded": 0}
                         )
