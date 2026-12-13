@@ -18,6 +18,9 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
     id INTEGER PRIMARY KEY CHECK(id=1), series TEXT NOT NULL, secret BLOB NOT NULL
 );
+CREATE TABLE IF NOT EXISTS import_zone (
+    id INTEGER PRIMARY KEY CHECK(id=1), name TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS imports (
     id INTEGER PRIMARY KEY, finished TEXT NOT NULL, counts TEXT NOT NULL
 );
@@ -48,7 +51,12 @@ def reader(path: Path):
         yield db
 
 
-def already_imported(path: Path, receipt: str) -> bool:
+def check_series(db, series):
+    if db.execute("SELECT series FROM meta").fetchone()[0] != digest(series):
+        raise Invalid("La base pertenece a otra serie.")
+
+
+def already_imported(path: Path, receipt: str, series: str | None = None) -> bool:
     """Avoid parsing old downloads on restart. save() also checks under the write lock."""
     with reader(path) as db:
         if (
@@ -58,6 +66,8 @@ def already_imported(path: Path, receipt: str) -> bool:
             ).fetchone()
         ):
             return False
+        if series is not None:
+            check_series(db, series)
         return (
             db.execute(
                 "SELECT 1 FROM downloads WHERE fingerprint=?", (receipt,)
@@ -66,7 +76,9 @@ def already_imported(path: Path, receipt: str) -> bool:
         )
 
 
-def save(path: Path, series, declared, events, counts, *, receipt=None):
+def save(
+    path: Path, series, declared, events, counts, *, receipt=None, local_zone=None
+):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
         db.executescript("BEGIN IMMEDIATE;\n" + SCHEMA)
@@ -74,8 +86,7 @@ def save(path: Path, series, declared, events, counts, *, receipt=None):
             "INSERT OR IGNORE INTO meta VALUES (1, ?, ?)",
             (digest(series), secrets.token_bytes(32)),
         )
-        if db.execute("SELECT series FROM meta").fetchone()[0] != digest(series):
-            raise Invalid("La base pertenece a otra serie.")
+        check_series(db, series)
         if receipt is not None:
             # One transaction claims the download, saves all events and records the import.
             claimed = db.execute(
@@ -83,6 +94,12 @@ def save(path: Path, series, declared, events, counts, *, receipt=None):
             )
             if claimed.rowcount == 0:
                 return None
+        if local_zone is not None:
+            db.execute("INSERT OR IGNORE INTO import_zone VALUES (1, ?)", (local_zone,))
+            if db.execute("SELECT name FROM import_zone").fetchone()[0] != local_zone:
+                raise Invalid(
+                    "La zona horaria no coincide con la del historial. Revise --tz."
+                )
         db.executemany(
             "INSERT OR IGNORE INTO declared VALUES (?)", [(t,) for t in declared]
         )

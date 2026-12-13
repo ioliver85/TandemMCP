@@ -57,6 +57,13 @@ uv run --locked tandem-mcp import-csv "C:\Informes\CGM.csv" "C:\Informes\Basal-d
   solo contienen campos seleccionados. Las respuestas pueden llegar al proveedor de IA
   que elijas.
 
+## Zona horaria y actualizaciones
+
+- Haz una copia local de la base con el vigilante y el cliente cerrados. En bases de versiones anteriores usa el mismo `--tz` que al importar el historial. La beta no puede deducirlo de las fechas UTC ni corregir duplicados anteriores.
+- La primera importación aceptada que use una hora sin desfase guarda la zona IANA en esa misma transacción. Si otro lote necesita una zona distinta, se rechaza completo. Las horas con desfase explícito siguen siendo válidas. Las horas ambiguas o inexistentes necesitan resolverse en origen.
+- Si el informe contiene horas locales de otra zona, usa una base independiente con `--db` o una exportación con desfases fiables. El lanzador de Windows usa exclusivamente `Europe/Madrid`.
+- Elige una base por bomba. El vigilante comprueba la serie seleccionada incluso si ya ha visto el ZIP. En un CSV mixto, las filas de otras bombas se cuentan como `other_series` sin interpretar su contenido. La estructura de cada archivo debe seguir siendo válida.
+
 ## Consultar un intervalo
 
 Ejemplo de `get_therapy_timeline` para la [muestra sintética](../tests/fixtures/tandem-synthetic.csv) en hora de Madrid
@@ -117,7 +124,7 @@ El ZIP contiene cinco CSV con BOM UTF-8, coma y
 horas locales ISO sin desfase. Se contrastaron los registros del informe con la base
 temporal. Las pruebas del repositorio utilizan solo filas sintéticas.
 
-- MCG aporta las lecturas EGV en mg/dL. Glucosa contiene registros de otro tipo con notas que se excluyen del historial MCG.
+- MCG exige la descripción EGV en mg/dL. Se rechazan descripciones de sensor sin confirmar. Glucosa contiene registros de otro tipo con notas que se excluyen del historial MCG.
 - Dosis basales aporta U prescritas por evento. Suministro basal por hora identifica las U suministradas en cada intervalo de 0 a 23. Los dos tipos cuentan como registros basales. No sumes las dos fuentes.
 - Bolo aporta la hora de finalización y la insulina suministrada. La solicitada y el inicio general quedan en `null`. La parte extendida tiene sus propias fechas y estado. Se conservan las categorías originales en español. El tipo «Anular» y el estado de finalización son campos distintos. Los carbohidratos positivos originan eventos asociados al bolo.
 - La compatibilidad comprobada se limita a estas cabeceras y categorías. Un cambio de formato o de unidad requiere otra validación.

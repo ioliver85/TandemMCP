@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from .dates import Invalid, timestamp
+from .dates import ImportClock, Invalid, timestamp
 from .store import save
 
 
@@ -396,7 +396,7 @@ def csv_stream(source):
 
 def import_csv(paths, db, tz=None, series=None, *, receipt=None):
     try:
-        zone = ZoneInfo(tz) if tz else None
+        zone = ImportClock(ZoneInfo(tz) if tz else None)
     except (ValueError, ZoneInfoNotFoundError):
         raise Invalid("Zona IANA desconocida.") from None
     if series is not None and not series.strip():
@@ -416,6 +416,7 @@ def import_csv(paths, db, tz=None, series=None, *, receipt=None):
                 headers = [x.strip() for x in next(reader, [])]
                 if not all(headers) or len(set(headers)) != len(headers):
                     raise Invalid("Cabecera duplicada o vacía.")
+                spanish_sensor = set(headers) == ES_CGM.keys()
                 headers = normalize_headers(headers)
                 kinds, column = profile(headers)
                 for values in reader:
@@ -443,7 +444,20 @@ def import_csv(paths, db, tz=None, series=None, *, receipt=None):
                         raise Invalid(
                             "Hay varias bombas. Seleccione una serie con --series."
                         )
-                    kind = row_type(row, column, kinds)
+                    if selected != serial:
+                        # Mixed files can contain future types we cannot classify.
+                        possible = kinds - {"carbs"}
+                        kind = (
+                            next(iter(possible))
+                            if len(possible) == 1
+                            else "other_series"
+                        )
+                    else:
+                        if spanish_sensor and row["Description"].casefold() != "egv":
+                            raise Invalid(
+                                "Descripción MCG no admitida. Se requiere EGV."
+                            )
+                        kind = row_type(row, column, kinds)
                     if selected != serial or kind == "capillary":
                         counts.setdefault(
                             kind, {"new": 0, "repeated": 0, "excluded": 0}
@@ -470,4 +484,12 @@ def import_csv(paths, db, tz=None, series=None, *, receipt=None):
             raise Invalid(f"{location} No se pudo leer el CSV UTF-8.") from None
     if not matched or not events:
         raise Invalid("Sin registros importables para la serie elegida.")
-    return save(db, selected, declared, events, counts, receipt=receipt)
+    return save(
+        db,
+        selected,
+        declared,
+        events,
+        counts,
+        receipt=receipt,
+        local_zone=zone.used_zone,
+    )

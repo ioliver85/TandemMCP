@@ -1,4 +1,10 @@
+<img src="docs/assets/logo.svg" alt="" width="68" align="left">
+
 # TandemMCP
+
+[![CI](https://github.com/ioliver85/TandemMCP/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ioliver85/TandemMCP/actions/workflows/ci.yml)
+[![Python 3.12+](docs/assets/python.svg)](pyproject.toml)
+[![0.1.0-beta.1](docs/assets/version.svg)](CHANGELOG.md)
 
 [English](README.md) · **Español** · [Guía de importación](docs/import.es.md) · [Cómo contribuir](CONTRIBUTING.md#cómo-contribuir) · [Licencia MIT](LICENSE)
 
@@ -11,9 +17,17 @@ Descarga un CSV o ZIP de Tandem Source. El importador guarda los registros en SQ
 > [!IMPORTANT]
 > Proyecto independiente y sin afiliación con Tandem Diabetes Care. Solo muestra el historial importado. Carece de monitorización en directo, control de la bomba y recomendaciones de dosis. Tu cliente de IA podría enviar los resultados a su proveedor. Revisa sus opciones de privacidad antes de conectar datos personales.
 
+![Cronología sintética con glucosa, totales horarios de basal y dos bolos administrados](docs/assets/timeline.es.svg)
+
+Puedes [recrear esta gráfica de tres horas](examples/render_demo.py) con `uv run --locked python examples/render_demo.py`. La gráfica usa un historial sintético aislado. La prueba de instalación utiliza otra cronología breve de cinco eventos.
+
 ## Prueba con datos sintéticos
 
 Instala [uv](https://docs.astral.sh/uv/getting-started/installation/), descarga o clona el repositorio y abre una terminal en la carpeta raíz. El proyecto requiere Python 3.12 o posterior y selecciona la versión 3.12 por defecto.
+
+**Instalación rápida en Windows.** Con uv instalado, abre [Install.cmd](Install.cmd) con un doble clic. Instala las dependencias de ejecución, prueba las cuatro herramientas con datos ficticios y muestra la configuración local del cliente. Funciona sin permisos de administrador ni cuenta de Tandem.
+
+**Instalación desde la terminal** en Windows, Linux o macOS
 
 ```sh
 uv sync --locked
@@ -42,28 +56,23 @@ Los tres eventos de las 20:05 se conservan por separado. Una cantidad desconocid
 uv run --locked tandem-mcp watch --tz Europe/Madrid
 ```
 
+**Si actualizas una base existente**, conserva la zona horaria original. Las versiones anteriores no la registraban. La primera importación aceptada que necesite una zona local fija su nombre IANA en esa base. Lee la [guía de actualización](docs/import.es.md#zona-horaria-y-actualizaciones) antes de importar.
+
 Añade `--once` para hacer una sola pasada. Cada ZIP se procesa en una transacción. Los informes solapados pueden aportar lecturas antiguas. Si hay registros en conflicto, se revierte el lote. La [guía de importación](docs/import.es.md) explica cómo usar CSV individuales, seleccionar una bomba, comprobar formatos y resolver incidencias.
 
 **Protege tus archivos.** SQLite almacena datos de salud sin cifrado propio. La base predeterminada es `%USERPROFILE%\AppData\Local\TandemMCP\history.sqlite3` en Windows y `~/TandemMCP/history.sqlite3` en otros sistemas. Protege las exportaciones originales, la base y sus copias.
 
 ## Conectar un cliente MCP
 
-Elige un cliente compatible con servidores locales por stdio. Añade la entrada `tandem` de [mcp.example.json](mcp.example.json) a la configuración de servidores del cliente. Sustituye la ruta del ejemplo por la ruta absoluta del ejecutable de tu instalación.
+Elige un cliente compatible con servidores locales por stdio y ejecuta el siguiente comando en tu equipo.
 
-```json
-{
-  "mcpServers": {
-    "tandem": {
-      "command": "D:\\src\\TandemMCP\\.venv\\Scripts\\tandem-mcp.exe",
-      "args": ["serve"]
-    }
-  }
-}
+```sh
+uv run --locked tandem-mcp config --lang es
 ```
 
-En PowerShell, ejecuta `(Resolve-Path .\.venv\Scripts\tandem-mcp.exe).Path` para localizarlo. En Linux y macOS, usa la ruta absoluta a `.venv/bin/tandem-mcp`. Si importaste con `--db`, indica la misma ruta en `["serve", "--db", "D:\\Datos\\historial.sqlite3"]`.
+Añade la entrada `tandem` generada a la sección `mcpServers` de tu cliente. Conserva las demás entradas. Si importaste con `--db`, indica la misma opción en `config`. El resultado contiene tu ruta local. Mantenlo en privado. Puedes consultar la estructura JSON en el [ejemplo para Windows](mcp.example.json).
 
-Recarga el cliente y pregunta **«¿Qué tipos de datos tengo importados y hasta cuándo?»**. Después prueba la pregunta del principio. El cliente inicia el servidor automáticamente. Los mensajes de la línea de comandos y las descripciones de las herramientas están en español.
+Recarga el cliente y pregunta **«¿Qué tipos de datos tengo importados y hasta cuándo?»** Después prueba la pregunta del principio. El cliente inicia el servidor automáticamente. Puedes usar `--lang es` o `--lang en` con cualquier comando. El idioma predeterminado es el español. Los nombres de los campos y las categorías originales se conservan.
 
 | Herramienta | Resultado |
 | --- | --- |
@@ -76,7 +85,13 @@ Las consultas aceptan fechas ISO con desfase explícito, incluyen el inicio y ex
 
 ## Cobertura de los datos
 
-Se ha comprobado localmente el ZIP español de cinco CSV. Las pruebas utilizan datos sintéticos para esta variante, los formatos CSV en inglés y un CSV conjunto experimental. Las suspensiones, los modos Sueño y Ejercicio, las alertas y los cambios de equipo siguen sin soporte.
+| Exportación | Validación |
+| --- | --- |
+| España · ZIP de cinco CSV | Comprobación local con una exportación. Las pruebas sintéticas cubren estas cabeceras. |
+| Inglés · archivos separados | Pruebas sintéticas basadas en referencias públicas. Falta confirmar otras regiones. |
+| CSV conjunto | Formato experimental con datos sintéticos. |
+
+Las suspensiones, los modos Sueño y Ejercicio, las alertas y los cambios de equipo siguen sin soporte.
 
 Un intervalo vacío puede deberse a un hueco en el historial. **No sumes los totales horarios de suministro basal a las dosis basales individuales.** La [guía de formatos](docs/import.es.md#formatos-comprobados) explica cómo interpretar cada origen.
 

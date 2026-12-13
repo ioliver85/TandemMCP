@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="88" height="88" viewBox="0 0 88 88" role="img" aria-labelledby="name">
+  <title id="name">TandemMCP</title>
+  <rect x="2" y="2" width="84" height="84" rx="23" fill="#102c40"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="7">
+    <path d="M17 29H56M36 29V53Q36 64 48 64H64" stroke="#74e4ca"/>
+    <path d="M17 52H24L42 42H52L67 25" stroke="#fff"/>
+  </g>
+  <circle cx="67" cy="25" r="7" fill="#ffb169"/>
+</svg>

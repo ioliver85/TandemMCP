@@ -7,8 +7,9 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import StrictInt, ValidationError
 
-from . import store
+from . import __version__, store
 from .dates import Invalid
+from .messages import message
 
 READ_ONLY = protocol.ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, openWorldHint=False, idempotentHint=True
@@ -16,43 +17,66 @@ READ_ONLY = protocol.ToolAnnotations(
 
 
 @contextmanager
-def query(path):
+def query(path, lang):
     try:
         with store.reader(path) as db:
             yield db
     except Invalid as exc:
-        raise ToolError(str(exc)) from None
+        raise ToolError(message(str(exc), lang)) from None
     except (OSError, sqlite3.Error, ValueError, TypeError):
-        raise ToolError("No se pudo consultar la base local.") from None
+        raise ToolError(message("No se pudo consultar la base local.", lang)) from None
 
 
 class HistoricalServer(MCPServer):
+    lang: str = "es"
+
     async def call_tool(self, name, arguments, context=None):
         # The SDK normally echoes input values in argument validation errors.
         try:
             return await super().call_tool(name, arguments, context)
         except ToolError as exc:
             if isinstance(exc.__cause__, ValidationError):
-                raise ToolError("Argumentos de consulta inválidos.") from None
+                raise ToolError(
+                    message("Argumentos de consulta inválidos.", self.lang)
+                ) from None
             raise
 
 
-def build(path):
+def build(path, lang="es"):
+    def tr(es, en):
+        return en if lang == "en" else es
+
     server = HistoricalServer(
         "TandemMCP",
         log_level="CRITICAL",
-        instructions="Solo historial importado. Horas UTC. Sin recomendaciones ni control de bomba. Los huecos no implican ausencia de tratamiento.",
+        version=__version__,
+        instructions=tr(
+            "Solo historial importado. Horas UTC. Sin recomendaciones ni control de bomba. Los huecos no implican ausencia de tratamiento.",
+            "Imported history only. UTC timestamps. No dosing advice or pump control. Gaps do not establish absence of treatment.",
+        ),
     )
+    server.lang = lang
 
-    @server.tool(annotations=READ_ONLY)
+    @server.tool(
+        annotations=READ_ONLY,
+        description=tr(
+            "MCG en [start,end), ISO con desfase, hasta 30 días. Límite 1–1000. Repetir argumentos con next_cursor.",
+            "CGM readings in [start,end), ISO timestamps with offsets, up to 30 days. Limit 1–1000. Repeat arguments with next_cursor.",
+        ),
+    )
     def get_glucose_history(
         start: str, end: str, limit: StrictInt = 250, cursor: str | None = None
     ) -> dict[str, Any]:
-        """MCG en [start,end), ISO con desfase, hasta 30 días. Límite 1–1000. Repetir argumentos con next_cursor."""
-        with query(path) as db:
+        with query(path, lang) as db:
             return store.page(db, start, end, limit, cursor)
 
-    @server.tool(annotations=READ_ONLY)
+    @server.tool(
+        annotations=READ_ONLY,
+        description=tr(
+            "Cronología en [start,end), ISO con desfase, hasta 30 días. Tipos glucose, basal, bolus, carbs por defecto. También suspension, sleep, exercise, alert, site_change. Límite 1–1000. Reutiliza next_cursor con iguales argumentos. No sumar agregados y dosis. Carbs usa el hito del bolo.",
+            "Timeline in [start,end), ISO timestamps with offsets, up to 30 days. Defaults to glucose, basal, bolus and carbs. Check unsupported suspension, sleep, exercise, alert and site_change via status. Limit 1–1000. Repeat arguments with next_cursor. Never add aggregates to individual doses. Carb times are bolus timestamps.",
+        ),
+    )
     def get_therapy_timeline(
         start: str,
         end: str,
@@ -60,8 +84,7 @@ def build(path):
         limit: StrictInt = 250,
         cursor: str | None = None,
     ) -> dict[str, Any]:
-        """Cronología en [start,end), ISO con desfase, hasta 30 días. Tipos glucose, basal, bolus, carbs por defecto. También suspension, sleep, exercise, alert, site_change. Límite 1–1000. Reutiliza next_cursor con iguales argumentos. No sumar agregados y dosis. Carbs usa el hito del bolo."""
-        with query(path) as db:
+        with query(path, lang) as db:
             return store.page(
                 db,
                 start,
@@ -71,16 +94,26 @@ def build(path):
                 list(store.SUPPORTED) if types is None else types,
             )
 
-    @server.tool(annotations=READ_ONLY)
+    @server.tool(
+        annotations=READ_ONLY,
+        description=tr(
+            "Última lectura MCG almacenada y hora de la última importación. Datos históricos.",
+            "Latest stored CGM reading and last import time. Historical data only.",
+        ),
+    )
     def get_latest_glucose() -> dict[str, Any]:
-        """Última lectura MCG almacenada y hora de la última importación. Datos históricos."""
-        with query(path) as db:
+        with query(path, lang) as db:
             return store.latest(db)
 
-    @server.tool(annotations=READ_ONLY)
+    @server.tool(
+        annotations=READ_ONLY,
+        description=tr(
+            "Disponibilidad por tipo (imported, not_imported, unsupported), recuentos, extremos y última importación. Puede haber huecos.",
+            "Availability by type (imported, not_imported, unsupported), counts, date ranges and last import. Gaps are possible.",
+        ),
+    )
     def get_source_status() -> dict[str, Any]:
-        """Disponibilidad por tipo (imported, not_imported, unsupported), recuentos, extremos y última importación. Puede haber huecos."""
-        with query(path) as db:
+        with query(path, lang) as db:
             return store.status(db)
 
     return server

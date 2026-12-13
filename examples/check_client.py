@@ -1,5 +1,6 @@
 """Run the installed CLI and official MCP client against an isolated synthetic history."""
 
+import argparse
 import asyncio
 import json
 import shutil
@@ -10,24 +11,45 @@ from tempfile import TemporaryDirectory
 from mcp import Client, StdioServerParameters
 
 
-async def main():
+async def main(lang):
     command = shutil.which("tandem-mcp")
     if not command:
         raise RuntimeError(
-            "Ejecuta con uv run --locked python examples/check_client.py"
+            "Run / Ejecuta uv run --locked python examples/check_client.py"
         )
     csv = Path(__file__).resolve().parents[1] / "tests/fixtures/tandem-synthetic.csv"
     with TemporaryDirectory() as folder:
         db = str(Path(folder) / "synthetic.sqlite3")
-        for _ in range(2):
-            await asyncio.to_thread(
+        for attempt in range(2):
+            completed = await asyncio.to_thread(
                 subprocess.run,
-                [command, "import-csv", str(csv), "--tz", "Europe/Madrid", "--db", db],
+                [
+                    command,
+                    "import-csv",
+                    str(csv),
+                    "--tz",
+                    "Europe/Madrid",
+                    "--db",
+                    db,
+                    "--lang",
+                    lang,
+                ],
+                capture_output=True,
                 check=True,
             )
-        async with Client(
-            StdioServerParameters(command=command, args=["serve", "--db", db])
-        ) as client:
+            result = json.loads(completed.stdout)
+            assert sum(item["new"] for item in result["counts"].values()) == (
+                6 if attempt == 0 else 0
+            )
+            print(json.dumps(result))
+        config = await asyncio.to_thread(
+            subprocess.run,
+            [command, "config", "--lang", lang, "--db", db],
+            check=True,
+            capture_output=True,
+        )
+        entry = json.loads(config.stdout)["mcpServers"]["tandem"]
+        async with Client(StdioServerParameters(**entry)) as client:
             tools = await client.list_tools()
             print(", ".join(tool.name for tool in tools.tools))
             window = {
@@ -65,4 +87,6 @@ async def main():
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--lang", choices=["es", "en"], default="es")
+    asyncio.run(main(parser.parse_args().lang))

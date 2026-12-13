@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PureWindowsPath
 
 from .dates import Invalid
+from .messages import message as translate
 from .source_csv import import_csv
 from .store import already_imported
 
@@ -165,7 +166,7 @@ class Watcher:
             if content is None:
                 return None
             receipt = hashlib.sha256(content).hexdigest()
-            if already_imported(self.db, receipt):
+            if already_imported(self.db, receipt, self.series):
                 return {"status": "duplicate"}
             sources = (
                 csv_members(content) if path.suffix.casefold() == ".zip" else [content]
@@ -216,6 +217,8 @@ def run(args):
         logger.addHandler(handler)
 
     def report(event):
+        if "error" in event:
+            event = {**event, "error": translate(event["error"], args.lang)}
         message = json.dumps(event, ensure_ascii=False)
         if args.log:
             logger.info(message)

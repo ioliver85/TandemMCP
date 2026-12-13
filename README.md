@@ -1,4 +1,10 @@
+<img src="docs/assets/logo.svg" alt="" width="68" align="left">
+
 # TandemMCP
+
+[![CI](https://github.com/ioliver85/TandemMCP/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ioliver85/TandemMCP/actions/workflows/ci.yml)
+[![Python 3.12+](docs/assets/python.svg)](pyproject.toml)
+[![0.1.0-beta.1](docs/assets/version.svg)](CHANGELOG.md)
 
 **English** · [Español](README.es.md) · [Import guide](docs/import.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
@@ -11,13 +17,21 @@ Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLi
 > [!IMPORTANT]
 > This independent project is unaffiliated with Tandem Diabetes Care. It only shows imported history. It provides no live monitoring, pump control or dosing advice. Your AI client may forward results to its provider. Review its privacy settings before connecting personal data.
 
+![Synthetic timeline with a glucose curve, hourly basal totals and two delivered boluses](docs/assets/timeline.en.svg)
+
+[Rebuild this three-hour example](examples/render_demo.py) with `uv run --locked python examples/render_demo.py`. The chart uses an isolated synthetic history. The short installation test below uses a separate five-event timeline.
+
 ## Try it with synthetic data
 
 Install [uv](https://docs.astral.sh/uv/getting-started/installation/), download or clone the repository and open a terminal in its root. The project requires Python 3.12 or later and selects 3.12 by default.
 
+**Windows shortcut.** With uv installed, double-click [Install.cmd](Install.cmd). It installs the locked runtime, tests the four tools with synthetic data and prints a local client configuration. No administrator access or Tandem account is required.
+
+**Terminal installation** on Windows, Linux or macOS
+
 ```sh
 uv sync --locked
-uv run --locked python examples/check_client.py
+uv run --locked python examples/check_client.py --lang en
 ```
 
 The [example](examples/check_client.py) imports the [sample CSV](tests/fixtures/tandem-synthetic.csv) twice into a temporary database and calls all four tools with the official Python MCP client. The second import adds zero records. The filtered timeline contains these five events, shown here in Madrid time.
@@ -39,8 +53,10 @@ All three events at 20:05 remain distinct. An unknown amount stays `null`, even 
 3. Save the ZIP or CSV in `~/Downloads/TandemMCP`. The watcher creates this folder and checks existing files too. Wait for `imported`. Keep the terminal open for new downloads or stop it with Ctrl+C.
 
 ```sh
-uv run --locked tandem-mcp watch --tz Europe/Madrid
+uv run --locked tandem-mcp watch --lang en --tz Europe/Madrid
 ```
+
+**Upgrading an existing history?** Keep the original time zone. Earlier databases did not record it. The first accepted import requiring a local zone binds the database to that IANA name. Read the [upgrade notes](docs/import.md#time-zones-and-upgrades) before importing.
 
 Use `--once` for one pass. Each ZIP is one transaction. Overlapping reports can add older readings, and conflicting records cause the batch to roll back. See the [import guide](docs/import.md) for individual CSV files, multiple pumps, supported formats and troubleshooting.
 
@@ -48,22 +64,15 @@ Use `--once` for one pass. Each ZIP is one transaction. Overlapping reports can 
 
 ## Connect an MCP client
 
-Choose a client that supports local stdio servers. Merge the `tandem` entry from [mcp.example.json](mcp.example.json) into the client's server configuration. Replace the example path with the absolute path to the executable from your installation.
+For clients supporting local stdio servers, run the following command on your own computer.
 
-```json
-{
-  "mcpServers": {
-    "tandem": {
-      "command": "D:\\src\\TandemMCP\\.venv\\Scripts\\tandem-mcp.exe",
-      "args": ["serve"]
-    }
-  }
-}
+```sh
+uv run --locked tandem-mcp config --lang en
 ```
 
-In PowerShell, run `(Resolve-Path .\.venv\Scripts\tandem-mcp.exe).Path` to find it. On Linux and macOS, use the absolute path to `.venv/bin/tandem-mcp`. If you imported with `--db`, use the same path in `["serve", "--db", "/absolute/path/history.sqlite3"]`.
+Copy the generated `tandem` entry into the client's `mcpServers` settings. Keep the existing entries. If you imported with `--db`, pass the same option to `config`. The output contains your local path. Keep it private. See [the Windows example](mcp.example.json) for the JSON structure.
 
-Reload the client and ask **“Which data types have been imported, and how recent are they?”** Then try the timeline question above. The client starts the server automatically. The CLI messages and tool descriptions are in Spanish.
+Reload the client and ask **“Which data types have been imported, and how recent are they?”** Then try the timeline question above. The client starts the server automatically. Use `--lang en` or `--lang es` with any command. The default is Spanish. Only interface text changes. Source categories and field names stay intact.
 
 | Tool | What it returns |
 | --- | --- |
@@ -76,7 +85,13 @@ Queries accept ISO timestamps with an explicit offset, include the start and exc
 
 ## Data coverage
 
-The Spanish five-file ZIP profile was checked locally. Tests use synthetic data for this profile, English CSV layouts and an experimental combined CSV. Suspensions, Sleep and Exercise modes, alerts and infusion set changes are currently unsupported.
+| Export | Evidence |
+| --- | --- |
+| Spain · five CSV files in a ZIP | Checked locally against an export. Synthetic regression tests cover these headers. |
+| English · separate files | Synthetic tests based on public layout references. Other regions still need confirmation. |
+| Combined CSV | Experimental synthetic layout only. |
+
+Suspensions, Sleep and Exercise modes, alerts and infusion set changes are currently unsupported.
 
 An empty interval can reflect missing records. **Never add hourly basal delivery totals to individual basal doses.** The [format guide](docs/import.md#supported-formats) explains how to interpret each source.
 

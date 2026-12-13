@@ -20,7 +20,15 @@
 uv sync --locked
 uv run --locked ruff check src tests examples
 uv run --locked ruff format --check src tests examples
-uv run --locked pytest -q
-uv run --locked python examples/check_client.py
-uv build --wheel
+uv run --locked coverage run -m pytest -q
+uv run --locked coverage combine
+uv run --locked coverage report
+uv run --locked python examples/check_client.py --lang en
+uv run --locked python examples/render_demo.py --check
+uv audit --locked
+uv build
 ```
+
+CI runs on Windows and Linux with a 90% line coverage threshold. Review Dependabot proposals, lockfile changes and the audit result before merging. Automation does not publish releases.
+
+La integración continua se ejecuta en Windows y Linux y exige un 90 % de cobertura de líneas. Revisa las propuestas de Dependabot, los cambios de uv.lock y la auditoría antes de integrar. La automatización no publica versiones.

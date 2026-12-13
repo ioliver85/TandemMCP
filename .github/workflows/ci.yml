@@ -1,6 +1,11 @@
 name: CI
 
-on: [push, pull_request]
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 6 * * 1'
 
 permissions:
   contents: read
@@ -25,7 +30,13 @@ jobs:
       - run: uv sync --locked
       - run: uv run --locked ruff check src tests examples
       - run: uv run --locked ruff format --check src tests examples
-      - run: uv run --locked pytest -q
+      - run: uv run --locked coverage run -m pytest -q
+      - run: uv run --locked coverage combine
+      - run: uv run --locked coverage report
       - name: Query synthetic history over stdio
-        run: uv run --locked python examples/check_client.py
-      - run: uv build --wheel
+        run: uv run --locked python examples/check_client.py --lang en
+      - run: uv run --locked python examples/render_demo.py --check
+      - run: uv build
+      - name: Audit locked dependencies
+        if: runner.os == 'Linux'
+        run: uv audit --locked

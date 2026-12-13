@@ -1,3 +1,4 @@
+import os
 import sys
 
 import pytest
@@ -16,7 +17,10 @@ def anyio_backend():
 
 @pytest.fixture
 async def client(tmp_path):
+    # Keep the SDK's restricted child environment. Forward only test instrumentation.
+    env = {k: os.environ[k] for k in ("COVERAGE_PROCESS_CONFIG",) if k in os.environ}
     params = StdioServerParameters(
+        env=env,
         command=sys.executable,
         args=["-m", "tandem_mcp.cli", "serve", "--db", str(tmp_path / "private.db")],
     )

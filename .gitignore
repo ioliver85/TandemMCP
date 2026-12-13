@@ -1,5 +1,9 @@
 # Python and build tools
 .venv/
+venv/
+*.tmp
+*.swp
+coverage.xml
 __pycache__/
 *.py[cod]
 .pytest_cache/

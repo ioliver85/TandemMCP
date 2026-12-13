@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="104" height="22" role="img" aria-label="Python 3.12+">
+  <rect width="104" height="22" rx="4" fill="#166a91"/>
+  <path d="M4 0H58V22H4Q0 22 0 18V4Q0 0 4 0" fill="#33475b"/>
+  <g font-family="Verdana, sans-serif" font-size="11" fill="white" text-anchor="middle">
+    <text x="29" y="15">Python</text><text x="81" y="15">3.12+</text>
+  </g>
+</svg>

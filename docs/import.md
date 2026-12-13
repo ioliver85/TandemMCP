@@ -46,6 +46,13 @@ The command accepts or rejects the whole batch. It reports the import time, new 
 - **Time zone.** Use the IANA zone matching the exported times. Explicit offsets take precedence. Ambiguous or nonexistent times require reliable source information before import. Both ends of hourly intervals must be valid.
 - **Database.** To change the location, pass the same `--db` path to the importer and server. SQLite has no application-level encryption. Protect exports and backups as well. Serial numbers and record keys are stored as local hashes. Only selected event fields are retained.
 
+## Time zones and upgrades
+
+- Stop the watcher and client before making a local backup. Use the original `--tz` for pre-beta histories. UTC records cannot reveal the original zone or repair previous duplicates.
+- The first accepted import using a timestamp without an offset saves the IANA zone name in the same transaction. If a batch needs a different zone, it rolls back. Explicit offsets still take precedence. Ambiguous and nonexistent local times must be resolved at the source.
+- For local timestamps from another zone, use a separate `--db` or obtain reliable offsets. The Windows launcher always uses `Europe/Madrid`.
+- Use one database per pump. The watcher checks the selected serial even for a repeated ZIP. In a combined CSV, rows for other pumps count as `other_series` without interpreting their contents. File structure must still be valid.
+
 ## Query a time window
 
 Use these arguments with `get_therapy_timeline` for the [synthetic example](../tests/fixtures/tandem-synthetic.csv) in Madrid time.
@@ -68,7 +75,7 @@ One export contained five UTF-8 CSV files with a BOM, comma delimiters and local
 
 | File | Interpretation |
 | --- | --- |
-| MCG | Sensor EGV readings in mg/dL. |
+| MCG | Sensor readings in mg/dL. Only EGV descriptions are accepted. |
 | Glucosa | Excluded from CGM history, including notes. |
 | Dosis basales | Prescribed units per event. |
 | Suministro basal por hora | Delivered units for each original hourly interval from 0 to 23. Never combine these totals with individual basal doses. |
