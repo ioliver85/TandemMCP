@@ -21,7 +21,7 @@ Ask the client to compare weekdays against weekends for the same month, check co
 }
 ```
 
-All optional settings belong under `options`. The client schema lists the supported fields. Use `limit` (1–100, default 20) to bound details and narrow the window to inspect other examples. Day filters are ISO weekdays, Monday 1 through Sunday 7. Local hours `from_hour` and `to_hour` may cross midnight. A `tag` selects dates with matching diary entries inside the query. Use `ref_tag` for another group. Default reference is the immediately preceding equal duration.
+All optional settings belong under `options`. The client schema lists the supported fields. Use `limit` (1–100, default 20) to bound details and narrow the window to inspect other examples. Day filters are ISO weekdays, Monday 1 through Sunday 7. Local hours `from_hour` and `to_hour` may cross midnight. Use `tag` to filter by diary entries and `ref_tag` for another group. Default reference is the immediately preceding equal duration.
 
 | Tools | Scope |
 | --- | --- |
@@ -43,9 +43,35 @@ All optional settings belong under `options`. The client schema lists the suppor
 - Spanish bolus timestamps are completion milestones. Ingestion time is unknown. Use the latest baseline in the prior ten minutes, observed peak over four hours and hourly readings within five minutes. Review overlaps, coverage and truncated windows. Count only complete delivered basal intervals. Unknown bolus amounts suppress group totals. Missing records do not establish lack of treatment.
 - Similarity filters include `hour`, `glucose_min`, `glucose_max`, `carbs_min`, `carbs_max`, `bolus_min`, `bolus_max`, `automatic_min`, `sd_max` and `trend`. Default lookback is three hours. Trends use ±5 mg/dL over about 15 minutes. A reference excludes its own date and matches the same local hour and available trend, preferring the closest glucose within ±20 mg/dL. Without a reference use the first match per day. Summarize follow-up of 1–6 hours with at least 70% coverage and a reading in the last five minutes. Associations provide historical context only.
 
+## Diary
+
+On Windows open [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) after importing your history. This Spanish form uses the default local database and Madrid time. It automatically identifies the history. The MCP client retains read-only access.
+
+- **Día completo** includes both dates. Use the same date twice for one day. Select **Sigue en curso** if the end is unknown. Later choose **Historial** and **Finalizar periodo…** to set the last day.
+- **Franja horaria** includes the start and excludes the end. Select or type times and adjust the end date for overnight activities.
+- **Momento puntual** records a single instant. **Comida con bolo** links a tag to a recorded bolus with carbohydrates. Reload boluses with **Cargar bolos** after changing the date. Filter meals by `meal_tag`.
+
+Review and confirm before saving. Search, edit or remove annotations under **Historial**. Missing tags only indicate missing diary entries.
+
+- In `get_glucose_metrics`, use `{"tag":"sports","tag_scope":"during"}` for recorded intervals. This default includes the full local day for point entries. Overlaps count once. Use `day` for all affected dates or `after` for the six hours following each end or point. Set `after_hours` from 1 to 48 and extend the query to include follow-up.
+- In `compare_periods` use `{"tag":"ill","ref_tag_scope":"outside"}` and set `ref_start` and `ref_end` to the query bounds to compare against the remainder of the same window. In `analyze_control_iq` use `tag` and inspect `daily` for recorded boluses and basal deliveries.
+- In `analyze_overnight` use `{"tag":"sports","min_duration_minutes":61}` for nights starting on dates with a completed session of at least 61 minutes. Add `"exclude_tag":true` for the other group.
+- `get_diary` and timeline type `diary` include overlapping entries that began before the query. Outputs use an exclusive UTC `end_at` or `open_ended` for ongoing entries.
+
 ## Operator-controlled imports
 
 Store CSV files outside the repository and watched folder. Use the exact pump serial for this database. The following rows are synthetic. Tags and profile aliases are exposed to the client, so keep them anonymous. Tags allow 1–32 lowercase ASCII letters, digits, hyphens or underscores.
+
+For whole days specify a zone such as `--tz Europe/Madrid` and enter the last included date. Omit the end and set `open_ended` to `true` for ongoing periods. Omitting `mode` retains point entries.
+
+```csv
+series,at,kind,tag,mode,end_at,open_ended
+DEMO,2026-12-13,diary,ill,day,2026-12-16,
+DEMO,2026-12-13T17:30,diary,sports,interval,2026-12-13T19:00,
+DEMO,2026-12-17,diary,cold,day,,true
+```
+
+Point entries and other records
 
 ```csv
 series,at,kind,tag,value

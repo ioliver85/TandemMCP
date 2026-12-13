@@ -23,6 +23,8 @@ Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLi
 
 ## Analysis and reports
 
+On Windows, open [Diario-TandemMCP.cmd](Diario-TandemMCP.cmd) after importing your history. The Spanish [diary form](docs/analysis.md#diary) supports multi-day illnesses, exercise sessions and meals linked to boluses.
+
 Ask “Which nights had low readings in the last two weeks? Compare with the previous fortnight and show curves and gaps.” Analyze up to 366 days per period, find similar situations, review meals and automatic boluses, or import diary entries and settings. See the [analysis guide](docs/analysis.md) for filters, missing data and upgrades.
 
 Run `uv run --locked python examples/analysis_demo.py` and open `build/demo.html` for an interactive synthetic report with PDF printing. After upgrading, run `uv sync --locked` and restart the MCP client.

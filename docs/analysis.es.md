@@ -31,7 +31,7 @@ Ejemplo de `compare_periods` para comparar lunes a viernes con sábado y domingo
 }
 ```
 
-El objeto `options` es opcional. `limit` (1–100, 20 por defecto) acota el detalle. Acorta el periodo para inspeccionar otros ejemplos. Los filtros de días usan 1 lunes a 7 domingo. Las horas enteras `from_hour` y `to_hour` permiten cruzar medianoche. `tag` selecciona días locales con esa etiqueta en el intervalo. En comparaciones usa `ref_tag` para otro grupo. Sin fechas de referencia se usa el intervalo anterior de igual duración. El esquema publicado por cada herramienta muestra sus filtros.
+El objeto `options` es opcional. `limit` (1–100, 20 por defecto) acota el detalle. Acorta el periodo para inspeccionar otros ejemplos. Los filtros de días usan 1 lunes a 7 domingo. Las horas enteras `from_hour` y `to_hour` permiten cruzar medianoche. Usa `tag` para filtrar por el diario y `ref_tag` para otro grupo. Sin fechas de referencia se usa el intervalo anterior de igual duración. El esquema publicado por cada herramienta muestra sus filtros.
 
 | Herramienta | Interpretación |
 | --- | --- |
@@ -62,9 +62,37 @@ El objeto `options` es opcional. `limit` (1–100, 20 por defecto) acota el deta
 - En antecedentes, `hour` elige hora local y `glucose_min/max`, `carbs_min/max`, `bolus_min/max`, `automatic_min`, `sd_max` y `trend` acotan los casos. Se usan las últimas `prior_hours` (3) dentro del periodo. La tendencia rising/falling/stable usa una diferencia de más de ±5 mg/dL en unos 15 minutos. Con referencia se excluye su fecha, se usa por defecto la misma hora y tendencia disponible, y se prioriza la glucosa más próxima a ±20 mg/dL (`glucose_tolerance`). Sin referencia se toma el primer caso del día. Se cuentan resultados a `follow_hours` (1–6, por defecto 6) con al menos un 70 % de intervalos y lectura en los últimos cinco minutos. Se informa de casos incompletos. Son antecedentes, no predicciones.
 - Para patrones horarios el denominador cuenta fechas con cobertura de sensor suficiente en esa hora. Para valores altos tras bolos cuenta fechas con bolos con hidratos y cobertura suficiente en las tres horas posteriores. Los automatismos dependen de la disponibilidad de los bolos. Una correlación temporal no identifica una causa.
 
+## Diario de acontecimientos
+
+En Windows abre [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) después de instalar e importar el historial. El formulario utiliza la base local predeterminada y la hora de Madrid. La serie se obtiene del historial. El MCP conserva el acceso de solo lectura.
+
+- **Día completo**. Para «hoy está enfermo», elige `enfermo` y deja la misma fecha al inicio y al final. Del 13 al 16 se incluyen los cuatro días. Si aún no sabes cuándo acabará, marca **Sigue en curso**. En **Historial** selecciona la anotación y pulsa **Finalizar periodo…** para indicar el último día.
+- **Franja horaria**. Para `futbol` elige 17:30 y 19:00 o escribe las horas exactas. La franja incluye el inicio y excluye el final. Si termina de madrugada, cambia la fecha de fin.
+- **Momento puntual** registra una hora concreta. **Comida con bolo** permite elegir un bolo importado con hidratos y etiquetarlo, por ejemplo, como `macarrones`. Si cambias la fecha, pulsa **Cargar bolos**. Usa `meal_tag` para consultar esa comida.
+
+Revisa y confirma la anotación. En **Historial** puedes buscar, editar o eliminar entradas. Las anotaciones pueden coincidir. Cada lectura cuenta una vez en la unión de franjas de una etiqueta. La ausencia de una etiqueta solo indica que no consta en el diario.
+
+### Consultas por etiqueta
+
+- En `get_glucose_metrics` usa `{"tag":"futbol","tag_scope":"during"}` para el tiempo anotado. Es el filtro predeterminado. Para puntos conserva el día local entero. Con `day` seleccionas los días completos que toca la actividad. Con `after` seleccionas las seis horas desde el final de cada franja cerrada o desde cada punto. Puedes cambiar `after_hours` entre 1 y 48. Amplía la consulta para cubrir las horas posteriores.
+- En `compare_periods` usa `{"tag":"enfermo","ref_tag_scope":"outside"}` y añade `ref_start` y `ref_end` iguales al inicio y al fin de la consulta para comparar con el resto del mismo periodo. En `analyze_control_iq` consulta `daily` con `tag` para ver bolos y basales registrados por fecha.
+- En `analyze_overnight` usa `{"tag":"futbol","min_duration_minutes":61}` para las noches que empiezan en días con alguna sesión cerrada de al menos 61 minutos. Añade `"exclude_tag":true` para el otro grupo.
+- `get_diary` y la cronología con tipo `diary` devuelven también periodos iniciados antes de la consulta que se solapen con ella. El resultado usa `end_at` exclusivo en UTC o `open_ended` para los que siguen en curso.
+
 ## Importar contexto sin dar permisos de escritura al agente
 
-Guarda uno o varios CSV UTF-8 fuera del repositorio y de la carpeta vigilada. Usa la serie exacta de la bomba. La base sigue admitiendo una sola serie. Las etiquetas y códigos de perfil son visibles en el cliente, usa seudónimos sin datos privados.
+Guarda uno o varios CSV UTF-8 fuera del repositorio y de la carpeta vigilada. Para el CSV usa la serie exacta de la bomba. La base sigue admitiendo una sola serie. Las etiquetas y códigos de perfil son visibles en el cliente, usa seudónimos sin datos privados.
+
+Para días completos usa `--tz Europe/Madrid` y escribe como final el último día incluido. Deja `end_at` vacío y escribe `true` en `open_ended` para un periodo abierto. Sin `mode` se conserva el formato puntual anterior.
+
+```csv
+series,at,kind,tag,mode,end_at,open_ended
+DEMO,2026-12-13,diary,enfermo,day,2026-12-16,
+DEMO,2026-12-13T17:30,diary,futbol,interval,2026-12-13T19:00,
+DEMO,2026-12-17,diary,resfriado,day,,true
+```
+
+Ejemplo de anotaciones puntuales y otros registros
 
 ```csv
 series,at,kind,tag,value

@@ -23,6 +23,8 @@ Puedes [recrear esta gráfica de tres horas](examples/render_demo.py) con `uv ru
 
 ## Análisis e informes
 
+En Windows abre [Diario-TandemMCP.cmd](Diario-TandemMCP.cmd) tras importar el historial. Puedes anotar una enfermedad de varios días, una franja de deporte o una comida con su bolo. En [Diario de acontecimientos](docs/analysis.es.md#diario-de-acontecimientos) tienes ejemplos de consultas y cómo cerrar un periodo abierto.
+
 Pregunta «¿Qué noches de las últimas dos semanas tienen bajadas registradas? Compara con las dos anteriores y muestra las curvas y los huecos». Puedes analizar hasta 366 días por periodo, buscar antecedentes, revisar comidas y bolos automáticos e importar un diario y observaciones de ajustes. Consulta la [guía de análisis](docs/analysis.es.md) para ver los filtros, el tratamiento de datos incompletos y la actualización de historiales antiguos.
 
 Ejecuta `uv run --locked python examples/analysis_demo.py` y abre `build/demo.html` para explorar un informe sintético e imprimirlo a PDF. Para usar esta beta tras una actualización, ejecuta `uv sync --locked` y reinicia el cliente MCP.
