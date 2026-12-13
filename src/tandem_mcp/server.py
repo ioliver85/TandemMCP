@@ -29,8 +29,17 @@ def query(path, lang):
 
 class HistoricalServer(MCPServer):
     lang: str = "es"
+    diary_fields: dict[str, set[str]] | None = None
 
     async def call_tool(self, name, arguments, context=None):
+        # Reject unknown write arguments before the SDK can silently discard them.
+        if self.diary_fields and name in self.diary_fields:
+            args = arguments or {}
+            if not self.diary_fields[name].issuperset(args) or (
+                args.get("open_ended") is not None
+                and type(args["open_ended"]) is not bool
+            ):
+                raise ToolError(message("Argumentos de consulta inválidos.", self.lang))
         # The SDK normally echoes input values in argument validation errors.
         try:
             return await super().call_tool(name, arguments, context)
@@ -42,18 +51,28 @@ class HistoricalServer(MCPServer):
             raise
 
 
-def build(path, lang="es"):
+def build(path, lang="es", *, allow_diary_writes=False):
     def tr(es, en):
         return en if lang == "en" else es
 
+    instructions = tr(
+        "Historial importado y diario local. Resultados UTC. Sin recomendaciones ni control de bomba. Los huecos no implican ausencia de tratamiento.",
+        "Imported history and local diary. UTC results. No dosing advice or pump control. Gaps do not establish absence of treatment.",
+    )
+    diary = None
+    if allow_diary_writes:
+        from .diary_mcp import DiaryTools
+
+        diary = DiaryTools(path, lang)
+        instructions += tr(
+            " Modifica solo el diario y solo a petición del usuario. Usa get_diary para identificar la entrada. Pide confirmación tras la vista previa de borrado.",
+            " Change the diary only at user request. Identify entries with get_diary. Ask for confirmation after the deletion preview.",
+        )
     server = HistoricalServer(
         "TandemMCP",
         log_level="CRITICAL",
         version=__version__,
-        instructions=tr(
-            "Solo historial importado. Horas UTC. Sin recomendaciones ni control de bomba. Los huecos no implican ausencia de tratamiento.",
-            "Imported history only. UTC timestamps. No dosing advice or pump control. Gaps do not establish absence of treatment.",
-        ),
+        instructions=instructions,
     )
     server.lang = lang
 
@@ -149,8 +168,13 @@ def build(path, lang="es"):
             start: str, end: str, options: model | None = None
         ) -> dict[str, Any]:
             with query(path, lang) as db:
-                return analysis.run(db, name, start, end, options, lang)
+                result = analysis.run(db, name, start, end, options, lang)
+                if diary and name == "get_diary":
+                    diary.identify(db, result["entries"])
+                return result
 
     for name, (model, _, es, en) in analysis.TOOLS.items():
         register(name, model, es, en)
+    if diary:
+        server.diary_fields = diary.register(server, tr)
     return server

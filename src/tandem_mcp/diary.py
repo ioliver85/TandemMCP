@@ -1,4 +1,4 @@
-"""Local operator's diary. The MCP server never calls the mutation methods."""
+"""Shared diary operations for the form and explicitly enabled MCP clients."""
 
 import hashlib
 import json
@@ -66,10 +66,36 @@ class Entry:
     id: int
     at: str
     payload: str
+    revision: int
 
     @property
     def data(self):
         return json.loads(self.payload)
+
+
+def entry_select(con):
+    """Older histories have no revision table until the first local edit."""
+    if con.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='diary_revisions'"
+    ).fetchone():
+        return (
+            "SELECT id,at,payload,coalesce(revision,0) FROM events "
+            "LEFT JOIN diary_revisions USING(id) WHERE kind='diary'"
+        )
+    return "SELECT id,at,payload,0 FROM events WHERE kind='diary'"
+
+
+def advance_revision(con, row_id):
+    # SQLite can reuse the last id after deletion, even for an identical new entry.
+    # Keep a counter without personal data, also on deletion, to invalidate old previews.
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS diary_revisions(id INTEGER PRIMARY KEY, revision INTEGER NOT NULL)"
+    )
+    return con.execute(
+        "INSERT INTO diary_revisions VALUES(?,1) ON CONFLICT(id) DO UPDATE "
+        "SET revision=revision+1 RETURNING revision",
+        (row_id,),
+    ).fetchone()[0]
 
 
 class Journal:
@@ -90,7 +116,7 @@ class Journal:
             self.check(con)
             if previous:
                 row = con.execute(
-                    "SELECT id,at,payload FROM events WHERE kind='diary' AND id=?",
+                    entry_select(con) + " AND id=?",
                     (previous.id,),
                 ).fetchone()
                 if not row or Entry(*row) != previous:
@@ -104,9 +130,7 @@ class Journal:
             self.check(con)
             return [
                 Entry(*r)
-                for r in con.execute(
-                    "SELECT id,at,payload FROM events WHERE kind='diary' ORDER BY at DESC,id DESC"
-                )
+                for r in con.execute(entry_select(con) + " ORDER BY at DESC,id DESC")
             ]
 
     def meals(self, start, end):
@@ -119,6 +143,11 @@ class Journal:
             return [(t, d) for t, p in rows if (d := json.loads(p)).get("carb_grams")]
 
     def save(self, event, previous=None):
+        _, changed = self.save_entry(event, previous)
+        return changed
+
+    def save_entry(self, event, previous=None):
+        """Return the exact committed entry and whether this was a new write."""
         if event.kind != "diary" or datetime.fromisoformat(event.at) > datetime.now(
             UTC
         ):
@@ -137,31 +166,33 @@ class Journal:
                         "Selecciona un bolo con hidratos que tenga una hora única."
                     )
             prior = con.execute(
-                "SELECT id,payload FROM events WHERE kind='diary' AND identity=?",
+                entry_select(con) + " AND identity=?",
                 (key,),
             ).fetchone()
             if prior and (not previous or prior[0] != previous.id):
-                if not previous and json.loads(prior[1]) == data:
-                    return False
+                if not previous and json.loads(prior[2]) == data:
+                    return Entry(*prior), False
                 raise Invalid(
                     "Ya existe esa etiqueta con el mismo inicio. Edita la anotación existente."
                 )
             values = (key, event.at, data.get("end_at"), payload)
             if previous:
+                row_id = previous.id
                 con.execute(
                     "UPDATE events SET identity=?,at=?,until_at=?,payload=? WHERE kind='diary' AND id=?",
                     values + (previous.id,),
                 )
             else:
                 con.execute("INSERT OR IGNORE INTO declared(kind) VALUES ('diary')")
-                con.execute(
+                row_id = con.execute(
                     "INSERT INTO events(kind,identity,at,until_at,payload) VALUES ('diary',?,?,?,?)",
                     values,
-                )
-            return True
+                ).lastrowid
+            return Entry(row_id, event.at, payload, advance_revision(con, row_id)), True
 
     def delete(self, previous):
         with self.write(previous) as con:
             con.execute(
                 "DELETE FROM events WHERE kind='diary' AND id=?", (previous.id,)
             )
+            advance_revision(con, previous.id)

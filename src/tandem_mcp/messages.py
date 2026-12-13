@@ -3,6 +3,21 @@
 import re
 
 ENGLISH = {
+    "Anotación desconocida o modificada. Consulta get_diary de nuevo.": "Entry missing or changed. Call get_diary again.",
+    "Confirmación inválida o caducada. Solicita otra vista previa.": "Invalid or expired confirmation. Request another preview.",
+    "Revisa los campos que quieres cambiar y el final del periodo.": "Check the fields to update and the period end.",
+    "Solo se puede finalizar un periodo en curso.": "Only an ongoing period can be closed.",
+    "No se pudo acceder al diario local.": "Could not access the local diary.",
+    "Primero importa tu historial de Tandem.": "Import your Tandem history first.",
+    "Ha cambiado el historial. Vuelve a abrir el diario.": "History changed. Reconnect to the diary.",
+    "La anotación ha cambiado. Actualiza la lista antes de continuar.": "Entry changed. Refresh the list before continuing.",
+    "Un instante no admite fecha final.": "A point cannot have an end.",
+    "Indica el final o marca que sigue en curso.": "Provide an end or mark the period as ongoing.",
+    "Fecha de día completo no válida.": "Invalid calendar date.",
+    "El final debe ser posterior al inicio.": "End must be after start.",
+    "El inicio no puede estar en el futuro.": "Start cannot be in the future.",
+    "Selecciona un bolo con hidratos que tenga una hora única.": "Select a unique carbohydrate bolus timestamp.",
+    "Ya existe esa etiqueta con el mismo inicio. Edita la anotación existente.": "That tag already has an entry at this time. Edit the existing entry.",
     "Agregados basales solapados.": "Overlapping basal aggregates.",
     "Se requiere un archivo HTML nuevo.": "A new HTML file is required.",
     "Contexto local inválido.": "Invalid local context.",

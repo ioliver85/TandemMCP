@@ -144,14 +144,21 @@ def parse_args():
             "--series",
             help=tr("Serie de bomba seleccionada", "Selected pump serial number"),
         )
-    serve = command(
-        "serve", "Consultas MCP por stdio", "Serve read-only MCP queries over stdio"
-    )
+    serve = command("serve", "Servidor MCP por stdio", "Serve MCP over stdio")
     config = command(
         "config",
         "Mostrar la configuración local del cliente MCP",
         "Print local MCP client configuration",
     )
+    for mode in (serve, config):
+        mode.add_argument(
+            "--allow-diary-writes",
+            action="store_true",
+            help=tr(
+                "Habilitar cambios solo en el diario local",
+                "Allow writes to the local diary only",
+            ),
+        )
     for mode in (parser, load, watch, serve, config, context, report):
         mode.add_argument(
             "-h",
@@ -176,6 +183,8 @@ def client_config(args):
     executable = "tandem-mcp.exe" if sys.platform == "win32" else "tandem-mcp"
     command = Path(sysconfig.get_path("scripts")) / executable
     argv = ["serve", "--lang", args.lang]
+    if args.allow_diary_writes:
+        argv.append("--allow-diary-writes")
     if not command.is_file():
         command = Path(sys.executable)
         argv = ["-m", "tandem_mcp.cli", *argv]
@@ -197,7 +206,9 @@ def main():
     if args.command == "serve":
         from .server import build
 
-        build(args.db, args.lang).run(transport="stdio")
+        build(args.db, args.lang, allow_diary_writes=args.allow_diary_writes).run(
+            transport="stdio"
+        )
         return
     try:
         if args.command == "report":
