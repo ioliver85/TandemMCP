@@ -1,0 +1,55 @@
+# Python and build tools
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+pytest-cache-files-*/
+.ruff_cache/
+*.egg-info/
+.coverage*
+htmlcov/
+build/
+dist/
+
+# Personal exports, databases, logs and backups
+*.[cC][sS][vV]*
+*.[zZ][iI][pP]*
+*.[sS][qQ][lL][iI][tT][eE]*
+*.[dD][bB]*
+*.log
+*.log.*
+*.bak
+*.sql
+*.xlsx
+*.pdf
+data/
+exports/
+inbox/
+private/
+!/tests/fixtures/bolus.csv
+!/tests/fixtures/tandem-synthetic.csv
+
+# Local credentials and client configuration
+.env*
+*.pem
+*.key
+*.p12
+*.pfx
+*.local.json
+.mcp.json
+mcp.json
+
+# Keep the project constitution, omit local Spec Kit scaffolding and personal draft
+.agents/
+.codex/
+.specify/*
+!/.specify/memory/
+.specify/memory/*
+!/.specify/memory/constitution.md
+/specs/001-tandem-glucose-mcp/acceso-automatico.md
+
+# Editors and OS files
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

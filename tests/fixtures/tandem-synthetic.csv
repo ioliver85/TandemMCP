@@ -1,0 +1,6 @@
+Type,Serial Number,Event ID,Timestamp,CGM Glucose Value (mg/dL),Basal Rate (U/h),Basal Meaning,Insulin Requested,Insulin Delivered,Bolus Type,Bolus Delivery Method,Completion Status Desc,Start Date Time,Completion Date Time,Carb Size
+CGM,TEST-009,a,2026-12-11T20:00,126,,,,,,,,,,
+Basal,TEST-009,b,2026-12-11T20:05,,0.63,scheduled,,,,,,,,
+Bolus,TEST-009,c,2026-12-11T20:05,,,,2.4,1.8,Food,Standard,Cancelled,2026-12-11T20:05,2026-12-11T20:06,24
+Bolus,TEST-009,d,2026-12-11T20:05,,,,0.17,,Automatic Correction,Standard,,,,
+CGM,TEST-009,e,2026-12-11T20:10,118,,,,,,,,,,

@@ -1,0 +1,3 @@
+Type,Bolus Type,Bolus Delivery Method,BG (mg/dL),Serial Number,Completion Date Time,Insulin Delivered,Food Delivered,Correction Delivered,Completion Status Desc,Bolex Start Date Time,Bolex Completion Date Time,Bolex Insulin Delivered,Bolex Completion Status Desc,Standard Percent,Duration (mins),Carb Size,Target BG (mg/dL),Correction Factor,Carb Ratio
+Bolus,Food / Correction,Extended,,TEST-009,2026-12-11T21:02,2.1,1.7,0.4,Completed,2026-12-11T21:03,2026-12-11T21:33,1.1,Completed,50,30,27,,,
+Bolus,Correction,Standard,,TEST-009,2026-12-11T21:02,0.1,,0.1,Completed,,,,,100,0,0,,,
