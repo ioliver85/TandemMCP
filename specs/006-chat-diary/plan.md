@@ -1,0 +1,6 @@
+# Plan y contrato
+Python 3.12, SQLite, SDK MCP stdio y pytest. Ampliar el principio II con escritura opcional limitada a diary. Mantener el modo de consulta y el contrato de importación.
+
+- cli.py y server.py admiten --allow-diary-writes en serve y config. En este modo get_diary añade event_id ligado al historial y al contenido de la fila. Las cuatro operaciones usan Journal y sus comprobaciones dentro de BEGIN IMMEDIATE. No se aceptan rutas, series, SQL ni campos de terapia como parámetros.
+- add_diary_event(tag, start, mode, end?, open_ended?) crea o identifica un duplicado. update_diary_event(event_id, ...) corrige los campos indicados. close_diary_event(event_id, end) finaliza un periodo abierto. delete_diary_event(event_id, confirmation_token?) devuelve la vista previa o elimina tras validar el código y la versión. Los días son fechas locales inclusivas, los demás instantes usan ISO. El modo meal requiere la marca exacta de un único bolo con hidratos.
+- AGENTS.md en la raíz y guías bilingües. Activación limitada al cliente local ignorado por Git. Verificar el contrato por stdio y en memoria sobre datos sintéticos, incluyendo fallos, privacidad, edición concurrente y modo de solo lectura.

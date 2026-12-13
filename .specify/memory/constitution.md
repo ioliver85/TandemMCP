@@ -1,6 +1,6 @@
 <!-- Sync Impact Report
-De 1.0.0 a 1.1.0. El alcance y la fidelidad de los datos incluyen el historial
-de insulina registrado por la bomba. Los demás principios siguen vigentes.
+De 1.1.0 a 1.2.0. La especificación 006 permite habilitar expresamente
+la escritura del diario local. Los datos de terapia mantienen su protección.
 -->
 # Constitución de TandemMCP
 
@@ -11,10 +11,13 @@ de insulina registrado por la bomba. Los demás principios siguen vigentes.
 Los datos deben proceder de exportaciones que aporta la persona autorizada
 o de una integración aprobada para la cuenta y región de destino.
 
-### II. Consultas de solo lectura
+### II. Historial protegido y diario opcional
 
-Las herramientas del agente consultan el historial. La importación la
-controla el operador. El servidor carece de controles de bomba y funciones de dosificación.
+El MCP es de solo lectura por defecto. El operador controla la importación y
+puede habilitar por cliente la escritura limitada a anotaciones del diario.
+El agente actúa a petición del usuario y solicita confirmación antes de borrar.
+Los registros originales de la bomba y del sensor son de solo lectura en todo
+momento para el MCP. El servidor carece de controles de bomba y funciones de dosificación.
 
 ### III. Fidelidad de los datos
 
@@ -52,4 +55,4 @@ Cada cambio en el origen, los datos expuestos o el contrato MCP se revisa
 contra estos principios. Las enmiendas se documentan y se versionan
 semánticamente según el impacto que tengan en las reglas existentes.
 
-**Versión** 1.1.0 | **Adopción** 2026-12-12 | **Última enmienda** 2026-12-12
+**Versión** 1.2.0 | **Adopción** 2026-12-12 | **Última enmienda** 2026-12-13
