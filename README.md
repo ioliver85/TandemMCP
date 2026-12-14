@@ -12,7 +12,7 @@ Query glucose and insulin history from Tandem Source exports through a local [Mo
 
 > What glucose readings, basal insulin and boluses were recorded yesterday between 20:00 and 23:00 in Madrid? Check every page and show one timeline in local time.
 
-Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLite. Your MCP client starts TandemMCP over **stdio** and can query that history through four history tools and 18 analytical tools. The server requires no portal credentials and opens no network port.
+Import a Tandem Source **CSV or ZIP** for readings and insulin history. Add the **Spanish PDF** for pump profiles, schedules and events. Records stay in a local SQLite database. Your MCP client starts the server over **stdio** without portal credentials or network ports.
 
 > [!IMPORTANT]
 > This independent project is unaffiliated with Tandem Diabetes Care. It uses imported history and the local diary. It provides no live monitoring, pump control or dosing advice. Your AI client may forward results to its provider. Review its privacy settings before connecting personal data.
@@ -23,11 +23,24 @@ Download a CSV or ZIP from Tandem Source. The importer saves the records in SQLi
 
 ## Analysis and reports
 
+Analyze up to **366 days per period** with four history tools and 18 analysis tools. The [analysis guide](docs/analysis.md) covers filters and gaps in the data.
+
+| Example question | Tools and data |
+| --- | --- |
+| Which nights had low readings? Compare the last two weeks with the previous two. | Use `analyze_overnight` and `compare_periods` with sensor readings. |
+| How did glucose change over four hours after boluses for meals with rice versus pasta? | Use `compare_meals` with `food` and `ref_food`. Specify the same period for both groups. |
+| How did glucose vary during Exercise mode and in the two hours afterwards? | Run `get_glucose_metrics` twice with `pump_mode="exercise"`. Add `mode_after_hours=2` to the second query. |
+| Which pump settings changed between two reports? | Use `get_pump_settings_history` and `compare_pump_settings` to compare observations by profile and time segment. |
+
+### Event diary
+
+On Windows, open [Diario-TandemMCP.cmd](Diario-TandemMCP.cmd) after importing your history. The Spanish form records illnesses, activities and meals. Under **Comida con bolo**, select a bolus with carbohydrates and enter a **first course, second course, dessert and notes**. Each field is optional and accepts up to 500 characters. The short tag stays separate. Search the text and edit entries in [Historial](docs/analysis.md#diary).
+
+Food filters search the three course fields and exclude notes. The analysis uses the bolus timestamp. The actual meal time may differ.
+
 To [record events in chat](docs/analysis.md#diary-in-chat), generate a configuration with `tandem-mcp config --allow-diary-writes` or add `--allow-diary-writes` to the `serve` arguments of a trusted client. Reconnect the client. Sensor and pump records stay read-only. [AGENTS.md](AGENTS.md) gives Codex project threads instructions in Spanish.
 
-On Windows, open [Diario-TandemMCP.cmd](Diario-TandemMCP.cmd) after importing your history. The Spanish [diary form](docs/analysis.md#diary) supports multi-day illnesses, exercise sessions and meals linked to boluses.
-
-Ask “Which nights had low readings in the last two weeks? Compare with the previous fortnight and show curves and gaps.” Analyze up to 366 days per period, find similar situations, review meals and automatic boluses, or import diary entries and settings. See the [analysis guide](docs/analysis.md) for filters, missing data and upgrades.
+MCP clients can read diary text and profile names. Avoid identifying details.
 
 Run `uv run --locked python examples/analysis_demo.py` and open `build/demo.html` for an interactive synthetic report with PDF printing. After upgrading, run `uv sync --locked` and restart the MCP client.
 
@@ -58,9 +71,9 @@ All three events at 20:05 remain distinct. An unknown amount stays `null`, even 
 
 ## Import your own exports
 
-1. Download a report from **Daily Timeline → Export CSV** in Tandem Source. Keep it outside the repository.
+1. In Tandem Source, choose **Daily Timeline → Export CSV**. For pump context, also download the original Spanish PDF (mg/dL) with **Resumen general**, **Cronograma diario** and **Configuración de la bomba**. Keep the files outside the repository.
 2. Run the command below using the time zone of the report. On Windows, [Iniciar-TandemMCP.cmd](Iniciar-TandemMCP.cmd) starts the watcher with Madrid time and logging enabled.
-3. Save the ZIP or CSV in `~/Downloads/TandemMCP`. The watcher creates this folder and checks existing files too. Wait for `imported`. Keep the terminal open for new downloads or stop it with Ctrl+C.
+3. Save CSV, ZIP or PDF files in `~/Downloads/TandemMCP`. The watcher creates the folder and processes each file separately. Check each result for `imported`, `duplicate` or `rejected`. Keep the terminal open for new downloads or stop it with Ctrl+C.
 
 ```sh
 uv run --locked tandem-mcp watch --lang en --tz Europe/Madrid
@@ -68,7 +81,7 @@ uv run --locked tandem-mcp watch --lang en --tz Europe/Madrid
 
 **Upgrading an existing history?** Keep the original time zone. Earlier databases did not record it. The first accepted import requiring a local zone binds the database to that IANA name. Read the [upgrade notes](docs/import.md#time-zones-and-upgrades) before importing.
 
-Use `--once` for one pass. Each ZIP is one transaction. Overlapping reports can add older readings, and conflicting records cause the batch to roll back. See the [import guide](docs/import.md) for individual CSV files, multiple pumps, supported formats and troubleshooting.
+Use `--once` for a single pass. By default, a conflict rolls back the batch. If exports disagree on an hourly basal total, `--isolate-hourly` keeps the existing total in calculations and records both values in `basal_conflict`. Analyses covering that interval include a warning. See the [import guide](docs/import.md) before using this option.
 
 **Protect your files.** SQLite stores health data without built-in encryption. The default database is `%USERPROFILE%\AppData\Local\TandemMCP\history.sqlite3` on Windows and `~/TandemMCP/history.sqlite3` elsewhere. Protect the original exports, database and backups.
 
@@ -89,7 +102,7 @@ Reload the client and ask **“Which data types have been imported, and how rece
 | `get_source_status` | Counts, date ranges and import status by type, plus the last import time. |
 | `get_latest_glucose` | Latest stored sensor reading and last import time. |
 | `get_glucose_history` | Sensor readings in chronological order with their original units. |
-| `get_therapy_timeline` | One timeline filtered by `glucose`, `basal`, `bolus` or `carbs`. Defaults to all four. |
+| `get_therapy_timeline` | Defaults to `glucose`, `basal`, `bolus` and `carbs`. Use `types` to select diary entries, settings and pump events. |
 
 The two raw history queries accept ISO timestamps with an explicit offset, include the start and exclude the end. Each window spans up to **30 days**. Results use UTC. See [query examples and pagination](docs/import.md#query-a-time-window).
 
@@ -100,10 +113,11 @@ The two raw history queries accept ISO timestamps with an explicit offset, inclu
 | Spain · five CSV files in a ZIP | Checked locally against an export. Synthetic regression tests cover these headers. |
 | English · separate files | Synthetic tests based on public layout references. Other regions still need confirmation. |
 | Combined CSV | Experimental synthetic layout only. |
+| [Spanish mg/dL PDF](docs/import.md#tandem-source-pdf) | Combined report or settings-only PDF with a pump identifier. Chart recognition depends on the report layout. |
 
-Infusion set changes require local diary entries. Suspensions, Sleep and Exercise modes and alerts lack verified CSV support.
+**PDF tables.** `settings` contains profile segments, `pump_config` includes sleep schedules and alert settings, and `pdf_summary` holds period averages. The active profile refers to the upload. Local midnight marks the observation date.
 
-The watcher also reads [combined Spanish PDF reports](docs/import.md#tandem-source-pdf) with profiles, sleep schedules and daily charts. Intervals extracted from images are estimates.
+**Daily charts.** Request `sleep`, `exercise`, `suspension`, `profile_change`, `manual_stop` or `maintenance` in the timeline. These are **estimates** and overlapping icons may be missed. Profile changes have no confirmed historical name. Maintenance can mean a cartridge or infusion site event. Record confirmed infusion set changes separately. `alert` captures out-of-range CGM warnings when the printed time matches a unique chart marker.
 
 An empty interval can reflect missing records. **Never add hourly basal delivery totals to individual basal doses.** The [format guide](docs/import.md#supported-formats) explains how to interpret each source.
 
