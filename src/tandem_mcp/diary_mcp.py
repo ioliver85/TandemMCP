@@ -9,20 +9,21 @@ from contextlib import contextmanager
 from datetime import datetime, timedelta
 from inspect import signature
 from threading import Lock
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from zoneinfo import ZoneInfo
 
 from mcp import types as protocol
 from mcp.server.mcpserver.exceptions import ToolError
-from pydantic import StrictBool
+from pydantic import Field, StrictBool
 
 from . import store
 from .core import Tag
 from .dates import Invalid
-from .diary import Entry, Journal, entry_select, make
+from .diary import MEAL_LIMIT, Entry, Journal, entry_select, make
 from .messages import message
 
 Mode = Literal["point", "day", "interval", "meal"]
+Detail = Annotated[str, Field(max_length=MEAL_LIMIT)]
 STALE = "Anotación desconocida o modificada. Consulta get_diary de nuevo."
 CONFIRM = "Confirmación inválida o caducada. Solicita otra vista previa."
 BAD_EDIT = "Revisa los campos que quieres cambiar y el final del periodo."
@@ -43,12 +44,12 @@ def input_dates(entry):
     return str(day(entry.at)), str(day(end) - timedelta(days=1)) if end else None
 
 
-def event(tag, mode, start, end, opened, zone=MADRID):
+def event(tag, mode, start, end, opened, zone=MADRID, details=None):
     if end == "":
         raise Invalid(BAD_EDIT)
     if mode == "day" and end is None and not opened:
         end = start
-    return make(tag, mode, start, end or "", opened=opened, zone=zone)
+    return make(tag, mode, start, end or "", opened=opened, zone=zone, details=details)
 
 
 class DiaryTools:
@@ -128,9 +129,21 @@ class DiaryTools:
         mode: Mode,
         end: str | None = None,
         open_ended: StrictBool = False,
+        first_course: Detail = "",
+        second_course: Detail = "",
+        dessert: Detail = "",
+        notes: Detail = "",
     ) -> dict[str, Any]:
         with self.access():
-            return self.save(event(tag, mode, start, end, open_ended), "created")
+            details = {
+                "first_course": first_course,
+                "second_course": second_course,
+                "dessert": dessert,
+                "notes": notes,
+            }
+            return self.save(
+                event(tag, mode, start, end, open_ended, details=details), "created"
+            )
 
     def update_diary_event(
         self,
@@ -140,6 +153,10 @@ class DiaryTools:
         mode: Mode | None = None,
         end: str | None = None,
         open_ended: StrictBool | None = None,
+        first_course: Detail | None = None,
+        second_course: Detail | None = None,
+        dessert: Detail | None = None,
+        notes: Detail | None = None,
     ) -> dict[str, Any]:
         with self.access():
             old = self.resolve(event_id)
@@ -147,8 +164,14 @@ class DiaryTools:
             original_mode = data.get("mode", "point")
             mode = mode or original_mode
             first, last = input_dates(old)
+            changes = {
+                "first_course": first_course,
+                "second_course": second_course,
+                "dessert": dessert,
+                "notes": notes,
+            }
             if (
-                all(x is None for x in (tag, start, end, open_ended))
+                all(x is None for x in (tag, start, end, open_ended, *changes.values()))
                 and mode == original_mode
             ):
                 raise Invalid(BAD_EDIT)
@@ -172,6 +195,9 @@ class DiaryTools:
                 end,
                 bool(open_ended),
                 data.get("tz", MADRID),
+                details={
+                    k: data.get(k, "") if v is None else v for k, v in changes.items()
+                },
             )
             return self.save(request, "updated", old)
 
@@ -218,6 +244,10 @@ class DiaryTools:
         dates = tr(
             " Para day usa fechas AAAA-MM-DD inclusivas. Para el resto usa horas ISO con fecha y desfase o la hora local de Madrid. Usa open_ended para periodos abiertos.",
             " For day use inclusive YYYY-MM-DD dates. Otherwise use ISO timestamps with offsets or Madrid local time. Use open_ended for ongoing periods.",
+        )
+        dates += tr(
+            " Solo para meal, first_course, second_course, dessert y notes admiten 500 caracteres cada uno. Al editar, omitir conserva y texto vacío borra.",
+            " For meals only, first_course, second_course, dessert and notes allow 500 characters each. On update, omit to keep or send an empty string to clear.",
         )
         tools = [
             (

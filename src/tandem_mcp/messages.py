@@ -80,6 +80,9 @@ ENGLISH = {
     "Error de acceso a la carpeta o al almacén local.": "Could not access the folder or local database.",
     "No se pudo consultar la base local.": "Could not query the local database.",
     "Argumentos de consulta inválidos.": "Invalid query arguments.",
+    "Detalle de comida no válido.": "Invalid meal detail.",
+    "Cada campo de la comida admite hasta 500 caracteres.": "Each meal field allows up to 500 characters.",
+    "Los platos y observaciones requieren una comida con bolo.": "Courses and notes require a meal with a bolus.",
 }
 
 

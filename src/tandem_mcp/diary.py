@@ -13,8 +13,16 @@ from . import store
 from .dates import ImportClock, Invalid, timestamp
 from .source_csv import Event
 
+MEAL_FIELDS = {
+    "first_course": "Primer plato",
+    "second_course": "Segundo plato",
+    "dessert": "Postre",
+    "notes": "Observaciones",
+}
+MEAL_LIMIT = 500
 
-def make(tag, mode, start, end="", *, zone="Europe/Madrid", opened=False):
+
+def make(tag, mode, start, end="", *, zone="Europe/Madrid", opened=False, details=None):
     """For complete days both input dates are inclusive. Storage is always [start,end)."""
     if not re.fullmatch("[a-z0-9_-]{1,32}", tag):
         raise Invalid("Usa una etiqueta de 1 a 32 caracteres sin espacios ni acentos.")
@@ -27,6 +35,17 @@ def make(tag, mode, start, end="", *, zone="Europe/Madrid", opened=False):
         raise Invalid("Indica el final o marca que sigue en curso.")
     clock = ZoneInfo(zone) if isinstance(zone, str) else zone
     data = {"tag": tag, "origin": "local_context"}
+    for key, value in (details or {}).items():
+        if key not in MEAL_FIELDS or not isinstance(value, str) or "\x00" in value:
+            raise Invalid("Detalle de comida no válido.")
+        if len(value) > MEAL_LIMIT:
+            raise Invalid("Cada campo de la comida admite hasta 500 caracteres.")
+        if value.strip():
+            if mode != "meal":
+                raise Invalid(
+                    "Los platos y observaciones requieren una comida con bolo."
+                )
+            data[key] = value.strip()
     if mode != "point":
         data["mode"] = mode
     if mode == "day":

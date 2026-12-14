@@ -70,6 +70,22 @@ En Windows abre [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) después de inst
 - **Franja horaria**. Para `futbol` elige 17:30 y 19:00 o escribe las horas exactas. La franja incluye el inicio y excluye el final. Si termina de madrugada, cambia la fecha de fin.
 - **Momento puntual** registra una hora concreta. **Comida con bolo** permite elegir un bolo importado con hidratos y etiquetarlo, por ejemplo, como `macarrones`. Si cambias la fecha, pulsa **Cargar bolos**. Usa `meal_tag` para consultar esa comida.
 
+En **Comida con bolo**, si dejas la etiqueta en blanco el formulario usa `comida`.
+Puedes escribir **Primer plato**, **Segundo plato**, **Postre** y **Observaciones**
+con espacios y acentos. Cada campo es opcional y admite hasta 500 caracteres.
+En **Historial**, busca cualquier fragmento y abre la anotación para ver el detalle.
+Los clientes MCP pueden leer estos textos. Evita nombres y datos identificativos.
+
+En el chat, `add_diary_event` y `update_diary_event` aceptan `first_course`,
+`second_course`, `dessert` y `notes` para `meal`. Omitir conserva el campo y
+una cadena vacía lo borra. Reinicia los clientes abiertos tras actualizar.
+En `analyze_meals`, `get_post_bolus_response` y `compare_meals`, usa
+`food` para buscar un fragmento en los tres platos, sin distinguir mayúsculas.
+En `compare_meals` usa `ref_food` para otro alimento en la referencia.
+Por ejemplo, compara «arroz» y «pasta» indicando el mismo periodo para ambos.
+Las observaciones quedan fuera de ese filtro. El texto describe lo anotado y la
+hora corresponde al bolo. Una coincidencia de texto no confirma la ingesta.
+
 Revisa y confirma la anotación. En **Historial** puedes buscar, editar o eliminar entradas. Las anotaciones pueden coincidir. Cada lectura cuenta una vez en la unión de franjas de una etiqueta. La ausencia de una etiqueta solo indica que no consta en el diario.
 
 ### Diario desde el chat

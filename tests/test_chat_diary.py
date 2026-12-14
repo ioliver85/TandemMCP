@@ -110,6 +110,57 @@ async def test_chat_stdio(db, monkeypatch, capsys):
 
 
 @pytest.mark.anyio
+async def test_meal_details(db):
+    original = source(db)
+    meal = {
+        "mode": "meal",
+        "start": BOLUS,
+        "tag": "comida",
+        "first_course": "Puré de calabaza",
+        "second_course": "Salmón con limón",
+        "dessert": "Yogur con limón",
+        "notes": "á" * 500,
+    }
+    async with Client(build(db, allow_diary_writes=True)) as c:
+        await fail(c, ADD, **(meal | {"notes": "PRIVATE" + "á" * 494}))
+        await fail(c, ADD, **(meal | {"mode": "point"}))
+        entry = (await ok(c, ADD, **meal))["entry"]
+        assert (await ok(c, ADD, **meal))["status"] == "duplicate"
+        assert (await ok(c, "get_diary", **WINDOW))["entries"] == [entry]
+        assert entry["notes"] == "á" * 500
+        result = await ok(
+            c,
+            "compare_meals",
+            **WINDOW,
+            options={
+                "food": "LIMÓN",
+                "ref_food": "pera",
+                "ref_start": WINDOW["start"],
+                "ref_end": WINDOW["end"],
+            },
+        )
+        assert result["current"]["count"] == 1 and result["reference"]["count"] == 0
+        await fail(c, EDIT, event_id=entry["event_id"], mode="point", start=BOLUS)
+        changed = (
+            await ok(c, EDIT, event_id=entry["event_id"], dessert="", notes="Sin pera")
+        )["entry"]
+        assert (
+            "dessert" not in changed and changed["first_course"] == meal["first_course"]
+        )
+        assert (
+            changed["at"] == entry["at"]
+            and changed["second_course"] == meal["second_course"]
+        )
+    async with Client(build(db)) as c:
+        assert ADD not in {t.name for t in (await c.list_tools()).tools}
+        assert (await ok(c, "get_diary", **WINDOW))["entries"][0]["notes"] == "Sin pera"
+        assert (await ok(c, "analyze_meals", **WINDOW, options={"food": "pera"}))[
+            "count"
+        ] == 0
+    assert source(db) == original
+
+
+@pytest.mark.anyio
 async def test_meal_and_intervals(db):
     async with Client(build(db, "en", allow_diary_writes=True)) as c:
         meal = {"mode": "meal", "start": BOLUS, "tag": "pasta"}

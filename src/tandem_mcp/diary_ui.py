@@ -9,7 +9,7 @@ from tkinter import messagebox, ttk
 from zoneinfo import ZoneInfo
 
 from .dates import Invalid, timestamp
-from .diary import Journal, make
+from .diary import MEAL_FIELDS, MEAL_LIMIT, Journal, make
 
 ZONE = ZoneInfo("Europe/Madrid")
 DAY = timedelta(days=1)
@@ -58,7 +58,15 @@ def present(at, data):
 def summary(at, data):
     start, end = present(at, data)
     label = MODES[data.get("mode", "point")]
-    return f"«{data['tag']}» · {label}\n{start}" + (f"  →  {end}" if end != "—" else "")
+    title = f"«{data['tag']}» · {label}\n{start}" + (
+        f"  →  {end}" if end != "—" else ""
+    )
+    return "\n".join(
+        [
+            title,
+            *(f"{name} · {data[k]}" for k, name in MEAL_FIELDS.items() if k in data),
+        ]
+    )
 
 
 class DiaryForm:
@@ -149,6 +157,34 @@ class DiaryForm:
         ttk.Button(self.mealrow, text="Cargar bolos", command=self.load).pack(
             side="left", padx=8
         )
+        self.details = ttk.Frame(dates)
+        self.details.grid(row=3, column=0, columnspan=4, sticky="ew")
+        self.details.columnconfigure(1, weight=1)
+        self.fields = {}
+        for i, (key, label) in enumerate(MEAL_FIELDS.items()):
+            ttk.Label(self.details, text=label, width=15).grid(
+                row=i, column=0, sticky="w"
+            )
+            box = tk.Text(
+                self.details,
+                height=2,
+                width=42,
+                wrap="word",
+                undo=True,
+                font=("Segoe UI", 10),
+                relief="solid",
+                borderwidth=1,
+                padx=4,
+                pady=2,
+                takefocus=True,
+            )
+            box.grid(row=i, column=1, sticky="ew", pady=3)
+            box.bind("<Tab>", lambda e: self.next_field(e.widget))
+            counter = ttk.Label(self.details, width=9, anchor="e")
+            counter.grid(row=i, column=2)
+            box.bind("<<Modified>>", lambda e, c=counter: self.count(e.widget, c))
+            self.count(box, counter)
+            self.fields[key] = box
         self.hint = tk.StringVar()
         ttk.Label(edit, textvariable=self.hint, wraplength=580).pack(anchor="w", pady=5)
         actions = ttk.Frame(edit)
@@ -171,7 +207,7 @@ class DiaryForm:
 
         filters = ttk.Frame(history)
         filters.pack(fill="x", pady=(0, 8))
-        ttk.Label(filters, text="Buscar etiqueta").pack(side="left")
+        ttk.Label(filters, text="Buscar en el diario").pack(side="left")
         self.search = tk.StringVar()
         ttk.Entry(filters, textvariable=self.search, width=22).pack(side="left", padx=8)
         self.only_open = tk.BooleanVar()
@@ -217,6 +253,23 @@ class DiaryForm:
         self.last_start = ""
         self.reset()
 
+    @staticmethod
+    def next_field(widget):
+        widget.tk_focusNext().focus_set()
+        return "break"
+
+    @staticmethod
+    def count(box, counter):
+        length = len(box.get("1.0", "end-1c"))
+        counter.configure(
+            text=f"{length}/{MEAL_LIMIT}",
+            foreground="#aa2626" if length > MEAL_LIMIT else "#526361",
+        )
+        box.edit_modified(False)
+
+    def detail_values(self):
+        return {key: box.get("1.0", "end-1c") for key, box in self.fields.items()}
+
     def tab_changed(self, event):
         if self.tabs.select() == str(self.history_tab):
             self.refresh()
@@ -251,6 +304,7 @@ class DiaryForm:
             (self.check, period),
             (self.clocks[1], mode == "interval"),
             (self.mealrow, mode == "meal"),
+            (self.details, mode == "meal"),
         ]:
             if visible:
                 widget.grid()
@@ -263,7 +317,7 @@ class DiaryForm:
                 "day": "Incluye el último día completo. Marca «Sigue en curso» si todavía no sabes cuándo terminará.",
                 "point": "Fecha en DD/MM/AAAA. Selecciona la hora o escríbela en formato HH:MM.",
                 "interval": "Elige horas de la lista o escribe HH:MM. Si termina después de medianoche, cambia la fecha de fin.",
-                "meal": "Selecciona el bolo con hidratos correspondiente a la comida. La hora se conserva con precisión.",
+                "meal": "Elige el bolo con hidratos. Platos y observaciones son opcionales y se comparten con el cliente MCP.",
             }[mode]
         )
 
@@ -278,6 +332,9 @@ class DiaryForm:
         self.begin.set(now.strftime("%H:%M"))
         self.finish.set(now.strftime("%H:%M"))
         self.tag.set("")
+        for box in self.fields.values():
+            box.delete("1.0", "end")
+            box.edit_reset()
         self.switch()
         self.tagbox.focus_set()
 
@@ -312,7 +369,13 @@ class DiaryForm:
             i = self.combo.current()
             if i < 0:
                 raise Invalid("Selecciona un bolo de comida.")
-            return make(tag, mode, self.choices[i][0])
+            return make(
+                tag or "comida", mode, self.choices[i][0], details=self.detail_values()
+            )
+        if any(self.detail_values().values()):
+            raise Invalid(
+                "Vuelve a Comida con bolo para guardar o vaciar los detalles."
+            )
         last = (
             day(self.end.get()) if not opened and mode in ("day", "interval") else None
         )
@@ -341,6 +404,34 @@ class DiaryForm:
         return make(tag, mode, first, end, opened=opened)
 
     def confirm(self, text):
+        if len(text) > 350 or text.count("\n") > 10:
+            from tkinter.scrolledtext import ScrolledText
+
+            dialog = tk.Toplevel(self.root)
+            dialog.title("Confirmar en el diario")
+            dialog.transient(self.root)
+            preview = ScrolledText(
+                dialog, width=60, height=16, wrap="word", font=("Segoe UI", 10)
+            )
+            preview.pack(fill="both", expand=True, padx=12, pady=12)
+            preview.insert("1.0", text)
+            preview.configure(state="disabled")
+            accepted = tk.BooleanVar(dialog, False)
+
+            def accept():
+                accepted.set(True)
+                dialog.destroy()
+
+            ttk.Button(dialog, text="Cancelar", command=dialog.destroy).pack(
+                side="left", padx=12, pady=8
+            )
+            ttk.Button(dialog, text="Confirmar", command=accept).pack(
+                side="right", padx=12, pady=8
+            )
+            dialog.bind("<Escape>", lambda e: dialog.destroy())
+            dialog.grab_set()
+            dialog.wait_window()
+            return accepted.get()
         return messagebox.askyesno(
             "Confirmar en el diario", text, parent=self.root, default="no"
         )
@@ -384,11 +475,13 @@ class DiaryForm:
 
     def populate(self):
         self.tree.delete(*self.tree.get_children())
-        term = self.search.get().strip().lower()
+        term = self.search.get().strip().casefold()
         for key, e in self.entries.items():
             data = e.data
             if (
-                term not in data["tag"]
+                not any(
+                    term in data.get(k, "").casefold() for k in ("tag", *MEAL_FIELDS)
+                )
                 or self.only_open.get()
                 and not data.get("open_ended")
             ):
@@ -425,7 +518,7 @@ class DiaryForm:
                 "Este día se importó con otra zona horaria. No se modificará desde Madrid."
             )
             return
-        if self.tag.get() and not self.confirm(
+        if (self.tag.get() or any(self.detail_values().values())) and not self.confirm(
             "¿Descartar los cambios pendientes del formulario?"
         ):
             return
@@ -445,6 +538,9 @@ class DiaryForm:
         self.ongoing.set(bool(data.get("open_ended")) and not close)
         self.visibility()
         if mode == "meal":
+            for key, box in self.fields.items():
+                box.insert("1.0", data.get(key, ""))
+                box.edit_reset()
             self.load()
             for i, (at, _) in enumerate(self.choices):
                 if at == entry.at:

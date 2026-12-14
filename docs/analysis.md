@@ -51,6 +51,21 @@ On Windows open [Diario-TandemMCP.cmd](../Diario-TandemMCP.cmd) after importing 
 - **Franja horaria** includes the start and excludes the end. Select or type times and adjust the end date for overnight activities.
 - **Momento puntual** records a single instant. **Comida con bolo** links a tag to a recorded bolus with carbohydrates. Reload boluses with **Cargar bolos** after changing the date. Filter meals by `meal_tag`.
 
+In **Comida con bolo**, a blank tag defaults to `comida` in the form. Enter
+optional first and second courses, dessert and notes (500 characters each).
+Search any field under **Historial** and open the entry to review it. MCP
+clients can read this text. Avoid names and identifying information.
+
+For `meal`, `add_diary_event` and `update_diary_event` accept `first_course`,
+`second_course`, `dessert` and `notes`. Omit a field to retain it or send an
+empty string to clear it. Restart existing clients after upgrading.
+Use `food` in `analyze_meals`, `get_post_bolus_response` or `compare_meals`
+for a case-insensitive substring match in the three course fields, excluding
+notes. Set `ref_food` in `compare_meals` to change the reference food.
+For example, compare rice and pasta over the same date range. A match
+describes the recorded menu. The timestamp belongs to the bolus and does
+not confirm food intake.
+
 Review and confirm before saving. Search, edit or remove annotations under **Historial**. Missing tags only indicate missing diary entries.
 
 - In `get_glucose_metrics`, use `{"tag":"sports","tag_scope":"during"}` for recorded intervals. This default includes the full local day for point entries. Overlaps count once. Use `day` for all affected dates or `after` for the six hours following each end or point. Set `after_hours` from 1 to 48 and extend the query to include follow-up.

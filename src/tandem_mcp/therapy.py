@@ -20,6 +20,7 @@ from .core import (
     rounded,
 )
 from .dates import Invalid, utc
+from .diary import MEAL_FIELDS, MEAL_LIMIT
 from .episodes import basal_rows
 
 
@@ -29,6 +30,8 @@ class Meals(Compare):
     bolus_at: str | None = None
     meal_tag: Tag | None = None
     ref_meal_tag: Tag | None = None
+    food: str | None = Field(default=None, max_length=MEAL_LIMIT, pattern=r"\S")
+    ref_food: str | None = Field(default=None, max_length=MEAL_LIMIT, pattern=r"\S")
 
 
 class Automation(Filter):
@@ -94,16 +97,27 @@ def meals(w, all_boluses=False):
     if o.grams_max is not None and o.grams_max < o.grams_min:
         raise Invalid(ERROR)
     selected = instant(o.bolus_at) if o.bolus_at else None
+    food = o.food.strip().casefold() if o.food else None
     anchors = {
         r.at
         for r in w.rows["diary"]
-        if r.data["tag"] == o.meal_tag
+        if (not o.meal_tag or r.data["tag"] == o.meal_tag)
         and r.data.get("mode", "point") in ("point", "meal")
+        and (
+            not food
+            or any(
+                food in r.data.get(k, "").casefold()
+                for k in MEAL_FIELDS
+                if k != "notes"
+            )
+        )
     }
     rows = []
     for r in w.bolus:
         grams = r.data["carb_grams"]
-        if o.meal_tag and r.at not in anchors:
+        if (o.meal_tag or food) and r.at not in anchors:
+            continue
+        if food and not grams:
             continue
         if not w.includes(r.at) or selected and r.at != selected:
             continue
@@ -131,6 +145,8 @@ def compare_meals(w):
     ref = w.reference()
     if w.o.ref_meal_tag:
         ref.o = ref.o.model_copy(update={"meal_tag": w.o.ref_meal_tag})
+    if w.o.ref_food:
+        ref.o = ref.o.model_copy(update={"food": w.o.ref_food})
     a, b = meals(w), meals(ref)
     return {
         "current": w.period() | a,

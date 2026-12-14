@@ -229,16 +229,28 @@ def test_form(db, monkeypatch):
         form.submit()
         assert "Selecciona" in form.status.get()
         form.combo.current(0)
+        form.fields["first_course"].insert(
+            "1.0", "Macarrones con tomate y queso recién rallado"
+        )
+        form.fields["dessert"].insert("1.0", "Plátano")
+        form.fields["notes"].insert("1.0", "a" * 501)
         form.submit()
+        assert "500" in form.status.get()
+        form.fields["notes"].delete("1.0", "end")
+        form.submit()
+        assert not any(form.detail_values().values())
         assert call(db, "analyze_meals", meal_tag="macarrones")["count"] == 1
         form.refresh()
-        form.search.set("maca")
+        form.search.set("PLÁTANO")
         select()
         form.edit()
         assert form.combo.current() == 0
+        assert form.detail_values()["first_course"].endswith("recién rallado")
+        assert form.detail_values()["dessert"] == "Plátano"
         form.tag.set("pasta")
         form.submit()
         assert call(db, "analyze_meals", meal_tag="pasta")["count"] == 1
+        assert call(db, "analyze_meals", food="plátano", meal_tag="pasta")["count"] == 1
         form.search.set("futbol")
         form.refresh()
         select()
