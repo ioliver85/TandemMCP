@@ -133,7 +133,7 @@ async def test_status(client, tmp_path):
     assert all(t.annotations.read_only_hint and t.output_schema for t in tools)
     status = await call(client, "get_source_status")
     assert status["reading_count"] == 0 and status["last_import_at"] is None
-    assert status["data_types"]["sleep"]["status"] == "unsupported"
+    assert status["data_types"]["sleep"]["status"] == "not_imported"
     assert status["data_types"]["glucose"]["status"] == "not_imported"
     assert await call(client, "get_latest_glucose") == {
         "reading": None,
@@ -160,7 +160,7 @@ async def test_status(client, tmp_path):
     assert empty["events"] == []
     assert [
         empty["data_types"][t]["status"] for t in ("glucose", "bolus", "sleep")
-    ] == ["imported", "not_imported", "unsupported"]
+    ] == ["imported", "not_imported", "not_imported"]
     for private in ["Ana", "000094", "private.csv", "private.db"]:
         assert private not in str([latest, status, empty])
 

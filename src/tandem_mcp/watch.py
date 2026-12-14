@@ -107,6 +107,7 @@ class Watcher:
     tz: str | None = None
     series: str | None = None
     settle: float = 10
+    isolate_hourly: bool = False
     pending: dict[Path, Candidate] = field(default_factory=dict, init=False)
 
     def scan(self, now=None):
@@ -123,6 +124,7 @@ class Watcher:
             if path.name.startswith((".", "~")) or path.suffix.lower() not in {
                 ".csv",
                 ".zip",
+                ".pdf",
             }:
                 continue
             try:
@@ -168,10 +170,26 @@ class Watcher:
             receipt = hashlib.sha256(content).hexdigest()
             if already_imported(self.db, receipt, self.series):
                 return {"status": "duplicate"}
-            sources = (
-                csv_members(content) if path.suffix.casefold() == ".zip" else [content]
-            )
-            result = import_csv(sources, self.db, self.tz, self.series, receipt=receipt)
+            if path.suffix.casefold() == ".pdf":
+                from .source_pdf import import_pdf
+
+                result = import_pdf(
+                    content, self.db, self.tz, self.series, receipt=receipt
+                )
+            else:
+                sources = (
+                    csv_members(content)
+                    if path.suffix.casefold() == ".zip"
+                    else [content]
+                )
+                result = import_csv(
+                    sources,
+                    self.db,
+                    self.tz,
+                    self.series,
+                    receipt=receipt,
+                    isolate_hourly=self.isolate_hourly,
+                )
             if result is None:
                 return {"status": "duplicate"}
             return {"status": "imported", **result}
@@ -199,7 +217,9 @@ def run(args):
         args.folder.mkdir(parents=True, exist_ok=True)
     if not args.folder.is_dir():
         raise Invalid("No se encuentra la carpeta de exportaciones.")
-    watcher = Watcher(args.folder, args.db, args.tz, args.series, args.settle)
+    watcher = Watcher(
+        args.folder, args.db, args.tz, args.series, args.settle, args.isolate_hourly
+    )
     logger = logging.getLogger("tandem-watch")
     logger.setLevel(logging.INFO)
     logger.propagate = False

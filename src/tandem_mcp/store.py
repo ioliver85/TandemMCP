@@ -18,8 +18,21 @@ SUPPORTED = DEFAULT_TYPES + (
     "capillary",
     "settings",
     "bolus_settings",
+    "basal_conflict",
 )
-TYPES = SUPPORTED + ("suspension", "sleep", "exercise", "alert")
+PDF_TYPES = (
+    "suspension",
+    "sleep",
+    "exercise",
+    "alert",
+    "pump_config",
+    "pdf_summary",
+    "maintenance",
+    "profile_change",
+    "manual_stop",
+)
+SUPPORTED += PDF_TYPES
+TYPES = SUPPORTED
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (
@@ -84,7 +97,15 @@ def already_imported(path: Path, receipt: str, series: str | None = None) -> boo
 
 
 def save(
-    path: Path, series, declared, events, counts, *, receipt=None, local_zone=None
+    path: Path,
+    series,
+    declared,
+    events,
+    counts,
+    *,
+    receipt=None,
+    local_zone=None,
+    isolate_hourly=False,
 ):
     path.parent.mkdir(parents=True, exist_ok=True)
     with closing(sqlite3.connect(path)) as db, db:
@@ -110,6 +131,9 @@ def save(
         db.executemany(
             "INSERT OR IGNORE INTO declared VALUES (?)", [(t,) for t in declared]
         )
+        original_max = db.execute("SELECT coalesce(max(id),0) FROM events").fetchone()[
+            0
+        ]
         for event in events:
             key = (event.kind, digest(event.identity))
             record = (
@@ -129,6 +153,41 @@ def save(
                 counts[event.kind]["new"] += 1
             elif previous == record:
                 counts[event.kind]["repeated"] += 1
+            elif (
+                isolate_hourly
+                and event.kind == "basal"
+                and event.data["kind"] == "aggregate"
+                and previous[:2] == record[:2]
+                and datetime.fromisoformat(record[1])
+                - datetime.fromisoformat(record[0])
+                == timedelta(hours=1)
+                and json.loads(previous[2])["kind"] == "aggregate"
+                and db.execute(
+                    "SELECT id FROM events WHERE kind=? AND identity=?", key
+                ).fetchone()[0]
+                <= original_max
+            ):
+                # Preserve both observations without counting the disputed total twice.
+                data = {
+                    "origin": SOURCE,
+                    "end_at": record[1],
+                    "stored": json.loads(previous[2])["measures"],
+                    "incoming": event.data["measures"],
+                }
+                db.execute("INSERT OR IGNORE INTO declared VALUES ('basal_conflict')")
+                changed = db.execute(
+                    "INSERT OR IGNORE INTO events(kind,identity,at,until_at,payload) VALUES ('basal_conflict',?,?,?,?)",
+                    (
+                        digest((key, record)),
+                        record[0],
+                        record[1],
+                        json.dumps(data, sort_keys=True),
+                    ),
+                )
+                counts["basal"]["excluded"] += 1
+                counts.setdefault(
+                    "basal_conflict", {"new": 0, "repeated": 0, "excluded": 0}
+                )["new" if changed.rowcount else "repeated"] += 1
             else:
                 raise Invalid(
                     f"{event.location} Conflicto de contenido para el mismo registro."

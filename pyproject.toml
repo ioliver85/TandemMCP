@@ -7,7 +7,13 @@ license-files = ["LICENSE"]
 readme = "README.md"
 keywords = ["mcp", "tandem-source", "cgm", "sqlite"]
 requires-python = ">=3.12"
-dependencies = ["mcp>=2,<3", "tzdata>=2025.2", "pydantic>=2,<3"]
+dependencies = [
+    "mcp>=2,<3",
+    "tzdata>=2025.2",
+    "pydantic>=2,<3",
+    "pypdf>=6.10,<8",
+    "pillow>=12,<14",
+]
 
 [project.scripts]
 tandem-mcp = "tandem_mcp.cli:main"

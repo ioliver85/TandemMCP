@@ -47,6 +47,8 @@ def run(db, name, start, end, options=None, lang="es"):
     model, fn, _, _ = TOOLS[name]
     try:
         o = model.model_validate(options or {})
+        if getattr(o, "mode_after_hours", 0) and not o.pump_mode:
+            raise Invalid(ERROR)
         if o.low >= o.high or isinstance(o, Filter) and o.from_hour == o.to_hour:
             raise Invalid(ERROR)
         w = Window(db, instant(start), instant(end), o)
@@ -58,6 +60,16 @@ def run(db, name, start, end, options=None, lang="es"):
         raise Invalid(ERROR) from None
     latest = store.latest(db)["reading"]
     warnings = []
+    if (
+        db
+        and db.execute(
+            "SELECT 1 FROM events WHERE kind='basal_conflict' AND at<? AND until_at>? LIMIT 1",
+            (w.period()["end"], w.period()["start"]),
+        ).fetchone()
+    ):
+        warnings.append("basal_conflict_existing_total_retained")
+    if getattr(o, "pump_mode", None) or getattr(o, "ref_pump_mode", None):
+        warnings.append("estimated_pdf_intervals_incomplete")
     if any(row.value is None for row in w.glucose):
         warnings.append("non_numeric_glucose_excluded")
     if not w.glucose:

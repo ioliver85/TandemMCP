@@ -92,8 +92,8 @@ def build(path, lang="es", *, allow_diary_writes=False):
     @server.tool(
         annotations=READ_ONLY,
         description=tr(
-            "Cronología en [start,end), ISO con desfase, hasta 30 días. Tipos glucose, basal, bolus, carbs por defecto. Opcionales diary, capillary, settings, bolus_settings, site_change. Límite 1–1000. Reutiliza next_cursor con iguales argumentos. No sumar agregados y dosis. Carbs usa el hito del bolo.",
-            "Timeline in [start,end), ISO timestamps with offsets, up to 30 days. Defaults to glucose, basal, bolus and carbs. Optional diary, capillary, settings, bolus_settings, site_change. Limit 1–1000. Repeat arguments with next_cursor. Never add aggregates to individual doses. Carb times are bolus timestamps.",
+            "Cronología en [start,end), ISO con desfase, hasta 30 días. Tipos glucose, basal, bolus, carbs por defecto. Opcionales diary, capillary, settings, bolus_settings, site_change, pump_config, pdf_summary, alert, sleep, exercise, suspension, profile_change, manual_stop y maintenance. Gráficas estimadas. Límite 1–1000. Reutiliza next_cursor con iguales argumentos. No sumar agregados y dosis. Carbs usa el hito del bolo.",
+            "Timeline in [start,end), ISO timestamps with offsets, up to 30 days. Defaults to glucose, basal, bolus and carbs. Optional diary, capillary, settings, bolus_settings, site_change, pump_config, pdf_summary, alert, sleep, exercise, suspension, profile_change, manual_stop and maintenance. Chart times are estimates. Limit 1–1000. Repeat arguments with next_cursor. Never add aggregates to individual doses. Carb times are bolus timestamps.",
         ),
     )
     def get_therapy_timeline(

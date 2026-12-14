@@ -91,8 +91,8 @@ def parse_args():
     report.add_argument("--high", type=float, default=180)
     watch = command(
         "watch",
-        "Importar CSV y ZIP de una carpeta local",
-        "Watch a local folder for CSV and ZIP files",
+        "Importar CSV, ZIP y PDF de una carpeta local",
+        "Watch a local folder for CSV, ZIP and PDF files",
     )
     watch.add_argument(
         "folder",
@@ -130,6 +130,14 @@ def parse_args():
         help=tr(
             "Guardar resúmenes en watch.log junto a SQLite",
             "Save summaries to watch.log beside SQLite",
+        ),
+    )
+    watch.add_argument(
+        "--isolate-hourly",
+        action="store_true",
+        help=tr(
+            "Conservar el agregado basal horario previo y aislar discrepancias sin sumarlas.",
+            "Keep existing hourly basal totals and record conflicts separately.",
         ),
     )
     for mode in (load, watch):

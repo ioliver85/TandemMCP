@@ -33,6 +33,16 @@ class Options(BaseModel):
 
 
 class Filter(Options):
+    pump_mode: Literal["sleep", "exercise", "suspension"] | None = Field(
+        default=None,
+        description="Estimated intervals from PDF charts. Gaps do not imply inactive mode.",
+    )
+    mode_after_hours: int = Field(
+        default=0,
+        ge=0,
+        le=24,
+        description="If positive, select hours after each observed end instead of during.",
+    )
     weekdays: list[Annotated[int, Field(ge=1, le=7)]] | None = Field(
         default=None, min_length=1, max_length=7
     )
@@ -47,6 +57,7 @@ class Filter(Options):
 
 
 class Compare(Filter):
+    ref_pump_mode: Literal["sleep", "exercise", "suspension"] | None = None
     ref_start: str | None = None
     ref_end: str | None = None
     ref_weekdays: list[Annotated[int, Field(ge=1, le=7)]] | None = Field(
@@ -169,7 +180,7 @@ class Window:
             for kind, t, payload in db.execute(
                 """SELECT kind,at,payload FROM events WHERE at<? AND
                 (at>=? OR (kind='diary' AND (until_at>? OR json_extract(payload,'$.open_ended')=1)))
-                AND kind IN ('glucose','bolus','basal','settings','bolus_settings','diary','site_change','capillary')
+                AND kind IN ('glucose','bolus','basal','settings','bolus_settings','diary','site_change','capillary','pump_config','pdf_summary')
                 ORDER BY at,id""",
                 (utc(b), utc(a), utc(a)),
             ):
@@ -252,7 +263,38 @@ class Window:
                 merged.append((start, end))
         return merged
 
+    @cached_property
+    def mode_spans(self):
+        merged = []
+        if self.db:
+            for start, end in self.db.execute(
+                "SELECT at,until_at FROM events WHERE kind=? AND until_at IS NOT NULL ORDER BY at",
+                (self.o.pump_mode,),
+            ):
+                a, b = instant(start), instant(end)
+                if merged and a <= merged[-1][1]:
+                    merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
+                else:
+                    merged.append((a, b))
+        if self.o.mode_after_hours:
+            # A chart cut at local midnight alone does not establish a mode exit.
+            return [
+                (b, b + self.o.mode_after_hours * HOUR)
+                for _, b in merged
+                if self.local(b).time() != datetime.min.time()
+            ]
+        return merged
+
     def covers_tag(self, t, end=None):
+        if getattr(self.o, "pump_mode", None):
+            j = bisect_right(self.mode_spans, t, key=lambda pair: pair[0])
+            if (
+                not j
+                or t >= self.mode_spans[j - 1][1]
+                or end
+                and end > self.mode_spans[j - 1][1]
+            ):
+                return False
         if not getattr(self.o, "tag", None):
             return True
         i = bisect_right(self.tagged, t, key=lambda pair: pair[0])
@@ -313,6 +355,8 @@ class Window:
             else (self.a - (self.b - self.a), self.a)
         )
         changes = {}
+        if o.ref_pump_mode:
+            changes["pump_mode"] = o.ref_pump_mode
         if o.ref_weekdays:
             changes["weekdays"] = o.ref_weekdays
         if o.ref_tag:

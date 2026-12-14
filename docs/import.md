@@ -96,4 +96,13 @@ Explicit LO/LOW, HI/HIGH and comparison markers retain their status and any thre
 
 CGM identity uses pump and timestamp. Insulin events use an event ID when available. Otherwise basal identity uses time and class, and bolus identity uses the timestamp kind, time, type and method. Ambiguous same-file keys without IDs are rejected. Across reports, matching keys must have identical contents. Use a consistent export layout because changing identifiers can defeat matching. Previously unseen older readings are accepted.
 
-For diary entries, infusion set changes, confirmed capillary imports and bolus settings see the [analysis guide](analysis.md). Suspensions, Sleep and Exercise modes and alerts remain unsupported. The importer does not infer them from other readings.
+For diary entries, infusion set changes, confirmed capillary imports and bolus settings see the [analysis guide](analysis.md).
+
+## Tandem Source PDF
+
+Save the original combined Spanish mg/dL report (overview, daily timeline and pump settings) alongside the ZIP in the watched folder. Settings-only PDFs with a pump identifier are supported too. Use the export's local zone. After upgrading, run `uv sync --locked` and restart the watcher and MCP client. Files commit separately. Keep PDFs private. Clients can see profile names.
+
+- Query `get_pump_settings_history` including the observation date. `settings`, `pump_config` and `pdf_summary` use local midnight as a date anchor. The active flag applies at upload time. Summary averages never add doses. Request `types=["settings"]` in the timeline for all segments.
+- Request `sleep`, `exercise`, `suspension`, `profile_change`, `maintenance`, `manual_stop` or `alert` via `get_therapy_timeline`. The reader estimates events from Spanish 2432-pixel charts in chronological order. Icons can overlap or be missed. Intervals split at midnight. Mode times round to five minutes. DST change dates are skipped. Maintenance can mean cartridge or site. Out-of-range CGM alerts require a printed time and unique chart match. Profile changes have no confirmed historical name.
+- Use `options.pump_mode` with `sleep`, `exercise` or `suspension` for `get_glucose_metrics` and `compare_periods`. Add `mode_after_hours` for follow-up after an observed end or `ref_pump_mode` to compare modes. Check events against the chart. Gaps do not establish inactivity.
+- Conflicts reject a batch by default. With `watch --isolate-hourly`, differences from existing hourly basal totals are stored separately as `basal_conflict` with both observations. Calculations keep the previous total and analyses warn about the conflict.

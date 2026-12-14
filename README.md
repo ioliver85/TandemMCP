@@ -103,6 +103,8 @@ The two raw history queries accept ISO timestamps with an explicit offset, inclu
 
 Infusion set changes require local diary entries. Suspensions, Sleep and Exercise modes and alerts lack verified CSV support.
 
+The watcher also reads [combined Spanish PDF reports](docs/import.md#tandem-source-pdf) with profiles, sleep schedules and daily charts. Intervals extracted from images are estimates.
+
 An empty interval can reflect missing records. **Never add hourly basal delivery totals to individual basal doses.** The [format guide](docs/import.md#supported-formats) explains how to interpret each source.
 
 ## Development

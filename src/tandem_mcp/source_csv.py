@@ -414,7 +414,14 @@ def csv_stream(source):
 
 
 def import_csv(
-    paths, db, tz=None, series=None, *, receipt=None, confirm_capillary=False
+    paths,
+    db,
+    tz=None,
+    series=None,
+    *,
+    receipt=None,
+    confirm_capillary=False,
+    isolate_hourly=False,
 ):
     try:
         zone = ImportClock(ZoneInfo(tz) if tz else None)
@@ -536,4 +543,5 @@ def import_csv(
         counts,
         receipt=receipt,
         local_zone=zone.used_zone,
+        isolate_hourly=isolate_hourly,
     )

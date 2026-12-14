@@ -236,7 +236,12 @@ def settings(w):
         ],
         key=lambda r: r["at"],
     )
-    return {"count": len(observations), "observations": observations[-w.o.limit :]}
+    return {
+        "count": len(observations),
+        "observations": observations[-w.o.limit :],
+        "pump_config": [r.public() for r in w.rows["pump_config"][-w.o.limit :]],
+        "pdf_summary": [r.public() for r in w.rows["pdf_summary"][-w.o.limit :]],
+    }
 
 
 def changes(w):

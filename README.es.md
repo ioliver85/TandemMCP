@@ -103,6 +103,8 @@ Las dos consultas de historial aceptan fechas ISO con desfase explícito, incluy
 
 Los cambios de equipo requieren anotaciones locales. El CSV no tiene soporte verificado para suspensiones, modos Sueño y Ejercicio ni alertas.
 
+El vigilante también lee el [PDF combinado en español](docs/import.es.md#pdf-de-tandem-source) con los perfiles, los horarios de sueño y las gráficas diarias. Las franjas que se leen de las imágenes son estimaciones.
+
 Un intervalo vacío puede deberse a un hueco en el historial. **No sumes los totales horarios de suministro basal a las dosis basales individuales.** La [guía de formatos](docs/import.es.md#formatos-comprobados) explica cómo interpretar cada origen.
 
 ## Desarrollo
